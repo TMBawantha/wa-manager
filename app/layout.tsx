@@ -8,6 +8,10 @@ export const metadata = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
+      <head>
+        <meta name="color-scheme" content="only light" />
+        <meta name="theme-color" content="#faf8f1" />
+      </head>
       <body className={GeistSans.className}>
         <Workspace />
         {children}
