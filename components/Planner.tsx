@@ -16,7 +16,7 @@ const labels: Record<string, string> = {
   birthday: "උපන්දිනයට",
 };
 export const caption = (i: Item) =>
-  i.repeat ? labels[i.repeat] + " · " + (i.when || "") : "";
+  i.repeat ? labels[i.repeat] + (i.when ? " · "+i.when : "") : "";
 export function Timing({
   item,
   patch,

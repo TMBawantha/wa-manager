@@ -60,6 +60,7 @@ const details = [
   "ඔබේ දත්ත සහ Demo සැකසුම් බලන්න.",
 ];
 export default function Workspace() {
+  const [chosenTemplate, chooseTemplate] = useState("");
   const [search, find] = useState(""),
     [tag, filterTag] = useState(""),
     [preview, show] = useState(""),
@@ -232,6 +233,7 @@ export default function Workspace() {
     filterTag("");
     show("");
     editing.current = rev.current;
+    chooseTemplate("");
     F({
       ...blank,
       kind: k,
@@ -1439,8 +1441,9 @@ export default function Workspace() {
                 {kind !== "templates" && group("templates").length > 0 && (
                   <select
                     aria-label="Insert template"
-                    value=""
+                    value={kind === "campaigns" ? chosenTemplate : ""}
                     onChange={(e) => {
+                      chooseTemplate(e.target.value);
                       const t = group("templates").find(
                         (x) => x.id === e.target.value,
                       );
