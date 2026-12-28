@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import Link from "next/link";
 import {
   LayoutDashboard,
@@ -47,7 +48,19 @@ const details = [
   "Save reusable message text.",
   "Manage your storage and connections.",
 ];
-export default function Workspace({ page }: { page: string }) {
+export default function Workspace() {
+  const path = usePathname();
+  const page = path === "/" ? "dashboard" : path.slice(1);
+  const channel = useRef<BroadcastChannel | null>(null);
+  const editing = useRef(-1);
+  const generation = useRef(0);
+  const [syncError, sync] = useState("");
+  useEffect(() => {
+    Q("");
+    H("All");
+    N("");
+  }, [page]);
+
   const [items, set] = useState<Item[]>([]),
     [recipient, choose] = useState(""),
     [text, write] = useState(""),
@@ -62,21 +75,48 @@ export default function Workspace({ page }: { page: string }) {
     dlg = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     let live = true;
-    fetch("/api/workspace", { headers, cache: "no-store" })
-      .then(async (r) => {
+    async function refresh() {
+      const ticket = ++generation.current;
+      try {
+        const r = await fetch("/api/workspace", { headers, cache: "no-store" });
         if (!r.ok) throw Error();
         const data = await r.json();
-        if (live) {
+        if (!live || ticket !== generation.current) return;
+        if (rev.current !== data.rev) {
           rev.current = data.rev;
           set(data.items);
-          readySet(true);
         }
-      })
-      .catch(() => live && err("Could not load Neon. Reload to try again."));
+        sync("");
+        readySet(true);
+      } catch {
+        if (live && ticket === generation.current)
+          sync("දත්ත යාවත්කාලීන කළ නොහැක. නැවත උත්සාහ කරන්න.");
+      }
+    }
+    const bc =
+      typeof BroadcastChannel === "function"
+        ? new BroadcastChannel("wa-changes")
+        : null;
+    channel.current = bc;
+    if (bc) bc.onmessage = refresh;
+    const visible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) refresh();
+    };
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("pageshow", restore);
+    refresh();
     return () => {
       live = false;
+      bc?.close();
+      channel.current = null;
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("pageshow", restore);
     };
   }, []);
+  if (!pages.includes(page)) return null;
   const group = (k: string) => items.filter((i) => i.kind === k),
     contacts = group("contacts"),
     messages = group("messages"),
@@ -85,6 +125,7 @@ export default function Workspace({ page }: { page: string }) {
     kind = form.kind;
   function open(k: string, data: Partial<Item> = {}) {
     err("");
+    editing.current = rev.current;
     F({ ...blank, kind: k, ...data });
     dlg.current?.showModal();
   }
@@ -105,7 +146,12 @@ export default function Workspace({ page }: { page: string }) {
             ? "Workspace too large. Export and reduce records."
             : "Save failed. Check cookies and reload.",
       );
-    rev.current = (await r.json()).rev;
+    const saved = await r.json();
+    channel.current?.postMessage("changed");
+    if (rev.current > saved.rev) return;
+    generation.current++;
+    sync("");
+    rev.current = saved.rev;
     set(next);
   }
   async function csv(file: File) {
@@ -176,6 +222,10 @@ export default function Workspace({ page }: { page: string }) {
     B(true);
     err("");
     try {
+      if (dlg.current?.open && editing.current !== rev.current)
+        throw Error(
+          "වෙනත් tab එකක දත්ත වෙනස් වී ඇත. ඔබ ලියූ දේ පිටපත් කර නැවත විවෘත කරන්න.",
+        );
       let rest = items.filter((i) => i.id !== form.id);
       if (action === "delete") {
         if (!confirm("Delete this " + singular[kind] + "?")) return;
@@ -247,7 +297,7 @@ export default function Workspace({ page }: { page: string }) {
   );
   const Icon = icons[idx],
     locked = !!form.status && form.status !== "Draft";
-  if (!ready) return <main>{error || "විස්තර ගනිමින්…"}</main>;
+  if (!ready) return <main>{syncError || error || "විස්තර ගනිමින්…"}</main>;
   return (
     <>
       <header>
@@ -557,6 +607,7 @@ export default function Workspace({ page }: { page: string }) {
             )}
           </>
         )}
+        {syncError && <p role="alert">{syncError}</p>}
         {error && !dlg.current?.open && <p role="alert">{error}</p>}
       </main>
       <dialog

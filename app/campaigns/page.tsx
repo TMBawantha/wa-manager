@@ -1,4 +1,4 @@
-import Workspace from "@/components/Workspace";
+// The shared layout keeps the composer mounted across routes.
 export default function Page() {
-  return <Workspace page="campaigns" />;
+  return null;
 }
