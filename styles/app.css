@@ -507,12 +507,34 @@ dialog section button {
   width: auto;
 }
 @media (max-width: 799px) {
-  nav a:nth-child(4),
-  nav a:nth-child(5) {
+  nav a[href="/settings"] {
     display: none;
   }
+  header small {
+    margin-left: auto;
+    margin-right: 10px;
+  }
+  header .mobile-settings {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: var(--line);
+    border-radius: 12px;
+  }
+  .mobile-settings[aria-current] {
+    background: var(--mint);
+    color: var(--accent);
+  }
+  nav a svg,
+  .mobile-settings svg {
+    width: 20px;
+    height: 20px;
+  }
   nav a {
-    font-size: 12px;
+    font-size: clamp(10px, 3vw, 13px);
+    min-width: 0;
+    letter-spacing: -0.2px;
   }
   main {
     padding-top: 18px;
@@ -715,4 +737,8 @@ dialog .check {
   .row b {
     display: none;
   }
+}
+
+.mobile-settings {
+  display: none;
 }

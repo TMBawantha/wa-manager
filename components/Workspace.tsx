@@ -312,6 +312,14 @@ export default function Workspace() {
           WA Manager
         </strong>
         <small>Demo</small>
+        <Link
+          href="/settings"
+          className="mobile-settings"
+          aria-label="Settings"
+          aria-current={page === "settings" ? "page" : undefined}
+        >
+          <Settings />
+        </Link>
       </header>
       <nav>
         {pages.map((p, i) => {
