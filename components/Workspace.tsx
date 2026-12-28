@@ -41,14 +41,16 @@ const singular: Record<string, string> = {
 };
 const details = [
   "An overview of your messaging workspace.",
-  "Manage your audience and messaging consent.",
-  "Write drafts and review your outgoing messages.",
+  "විස්තර වෙනස් කරන්න Contact එක ඔබන්න.",
+  "History එකේ පෙන්වන්නේ WhatsApp විවෘත කිරීමට උත්සාහ කළ වේලාවයි.",
   "Plan group messages for opted-in contacts.",
   "Save reusable message text.",
   "Manage your storage and connections.",
 ];
 export default function Workspace({ page }: { page: string }) {
   const [items, set] = useState<Item[]>([]),
+    [recipient, choose] = useState(""),
+    [text, write] = useState(""),
     [ready, readySet] = useState(false),
     [filter, H] = useState("All"),
     [notice, N] = useState(""),
@@ -166,7 +168,10 @@ export default function Workspace({ page }: { page: string }) {
   const eligible = contacts.filter(
     (c) => c.consent && form.targets.includes(c.id),
   );
-  async function run(action: string) {
+  const person = contacts.find((c) => c.id === recipient);
+  async function run(action: string, input = form) {
+    const form = input,
+      kind = input.kind;
     if (busy) return;
     B(true);
     err("");
@@ -193,9 +198,9 @@ export default function Workspace({ page }: { page: string }) {
         if (kind !== "messages" && !item.name) throw Error("Add a name.");
         if (kind === "contacts") {
           if (!/^[1-9]\d{7,14}$/.test(item.phone))
-            throw Error("Use 8–15 digits including the country code.");
+            throw Error("රටේ කේතය සමඟ අංක 8–15ක් යොදන්න.");
           if (rest.some((i) => i.kind === "contacts" && i.phone === item.phone))
-            throw Error("Number already saved.");
+            throw Error("මේ අංකය දැනටමත් තියෙනවා.");
         } else if (!item.body || item.body.length > 4096)
           throw Error("Write a message first.");
         if (kind === "messages" || kind === "campaigns") {
@@ -207,7 +212,7 @@ export default function Workspace({ page }: { page: string }) {
           } else item.targets = eligible.map((c) => c.id);
         }
         if (action === "demo") {
-          const c = selected[0];
+          const c = contacts.find((c) => c.id === item.targets[0]);
           if (!c) throw Error("Choose a contact first.");
           const body = render(item.body, c.name);
           const url =
@@ -220,6 +225,7 @@ export default function Workspace({ page }: { page: string }) {
           return;
         }
         await save([{ ...item }, ...rest]);
+        if (home && kind === "contacts") choose(item.id);
       }
       dlg.current?.close();
       Q("");
@@ -241,7 +247,7 @@ export default function Workspace({ page }: { page: string }) {
   );
   const Icon = icons[idx],
     locked = !!form.status && form.status !== "Draft";
-  if (!ready) return <main>{error || "Loading workspace…"}</main>;
+  if (!ready) return <main>{error || "විස්තර ගනිමින්…"}</main>;
   return (
     <>
       <header>
@@ -251,9 +257,7 @@ export default function Workspace({ page }: { page: string }) {
           </b>
           WA Manager
         </strong>
-        <small>
-          <Cloud /> Demo · Neon
-        </small>
+        <small>Demo</small>
       </header>
       <nav>
         {pages.map((p, i) => {
@@ -265,204 +269,293 @@ export default function Workspace({ page }: { page: string }) {
               aria-current={page === p ? "page" : undefined}
             >
               <I />
-              {p}
+              {
+                [
+                  "ලියන්න",
+                  "Contacts",
+                  "Messages",
+                  "Campaigns",
+                  "Templates",
+                  "Settings",
+                ][i]
+              }
             </Link>
           );
         })}
       </nav>
       <main>
-        <section>
-          <div>
-            <h1>{page}</h1>
-            <p>{details[idx]}</p>
-          </div>
-          {page !== "settings" && (
-            <button onClick={() => open(home ? "contacts" : page)}>
-              <Plus />
-              {home ? "Add contact" : "New " + singular[page]}
-            </button>
-          )}
-        </section>
-        {home && (
-          <div className="stats">
-            {pages.slice(1, 5).map((p, i) => {
-              const I = icons[i + 1];
-              return (
-                <Link href={"/" + p} key={p}>
-                  <span>
-                    <I />
-                    {p}
-                    <ArrowUpRight />
-                  </span>
-                  <strong>{group(p).length}</strong>
-                </Link>
-              );
-            })}
-          </div>
-        )}
-        {page === "settings" ? (
-          <article className="panel">
-            <h2>Workspace storage</h2>
-            <p>
-              Private Neon workspace for this browser. Clearing cookies loses
-              access. Export first. Use only fictional or consenting test
-              numbers.
-            </p>
-            <button
-              className="light"
-              onClick={() => {
-                const a = document.createElement("a");
-                a.href = URL.createObjectURL(
-                  new Blob([JSON.stringify(items, null, 2)], {
-                    type: "application/json",
-                  }),
-                );
-                a.download = "wa-manager.json";
-                a.click();
-                setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-              }}
-            >
-              Export data
-            </button>
-            {!items.length && (
-              <button
-                onClick={async () => {
-                  try {
-                    const old = JSON.parse(
-                      localStorage.getItem(localKey) || "{}",
-                    );
-                    if (!old.items?.length) throw Error("No local records.");
-                    if (
-                      confirm(
-                        "Upload old browser records to Neon? Only use test data.",
-                      )
-                    )
-                      await save(old.items);
-                  } catch (e) {
-                    err((e as Error).message);
-                  }
-                }}
-              >
-                Import previous browser data
-              </button>
-            )}
-            <h2>Demo mode</h2>
-            <p>
-              Open WhatsApp prepares a chat with your message. You decide
-              whether to send it in WhatsApp. History records the link request
-              only. Campaigns stay as drafts.
-            </p>
-          </article>
-        ) : (
-          <article>
-            <div className="bar">
-              <h2>{home ? "Recent activity" : page}</h2>
-              {!home && (
-                <label className="search">
-                  <Search />
-                  <input
-                    aria-label="Search"
-                    placeholder="Search…"
-                    value={query}
-                    onChange={(e) => Q(e.target.value)}
-                  />
-                </label>
+        {home ? (
+          <div className="compose" lang="si">
+            <h1>පණිවිඩයක් ලියන්න</h1>
+            <article>
+              <div className="step">
+                <b>1</b>කාටද?
+              </div>
+              {contacts.length > 0 && (
+                <select
+                  aria-label="Contact"
+                  value={recipient}
+                  onChange={(e) => choose(e.target.value)}
+                >
+                  <option value="">Contact එකක් තෝරන්න</option>
+                  {contacts.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} · +{c.phone}
+                    </option>
+                  ))}
+                </select>
               )}
-            </div>
-            {page === "contacts" && (
-              <details>
-                <summary>Import CSV</summary>
-                <p>
-                  name,phone,tags · Use only test numbers. Imported contacts
-                  start without consent.
-                </p>
-                <input
-                  aria-label="Import CSV"
-                  type="file"
-                  accept=".csv"
-                  disabled={busy}
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) csv(f);
-                    e.target.value = "";
-                  }}
-                />
-              </details>
-            )}
-            {page === "messages" && (
-              <select
-                aria-label="Filter messages"
-                value={filter}
-                onChange={(e) => H(e.target.value)}
+              <button
+                disabled={busy}
+                className={contacts.length ? "light" : "add"}
+                onClick={() => open("contacts")}
               >
-                <option>All</option>
-                <option>Drafts</option>
-                <option>History</option>
-              </select>
-            )}
-            {notice && <p role="status">{notice}</p>}
-            {!shown.length ? (
-              <div className="empty">
-                <b>
-                  <Icon />
-                </b>
-                <h2>
-                  {query
-                    ? "No matches"
-                    : home
-                      ? "Start with a contact"
-                      : "No " + page + " yet"}
-                </h2>
+                <Plus /> අලුත් Contact එකක් එක් කරන්න
+              </button>
+              <div className="step">
+                <b>2</b>පණිවිඩය
+              </div>
+              <textarea
+                aria-label="Message"
+                rows={4}
+                maxLength={4096}
+                placeholder="මෙතැන ලියන්න…"
+                value={text}
+                onChange={(e) => write(e.target.value)}
+              />
+              <details>
+                <summary>නම හෝ Template එකක් ඇතුළත් කරන්න</summary>
+                <button
+                  className="light"
+                  onClick={() => write((v) => (v + " {{name}}").slice(0, 4096))}
+                >
+                  ලබන්නාගේ නම එකතු කරන්න
+                </button>
+                {group("templates").map((t) => (
+                  <button
+                    className="light"
+                    key={t.id}
+                    onClick={() => write((v) => (v + t.body).slice(0, 4096))}
+                  >
+                    {t.name}
+                  </button>
+                ))}
+                <Link href="/templates">Templates හදන්න →</Link>
+              </details>
+              {person && text.includes("{{name}}") && (
+                <div className="sample">{render(text, person.name)}</div>
+              )}
+              <button
+                className="go"
+                disabled={busy || !person || !text.trim()}
+                onClick={() =>
+                  run("demo", {
+                    ...blank,
+                    kind: "messages",
+                    targets: [recipient],
+                    body: text,
+                  })
+                }
+              >
+                <MessagesSquare /> WhatsApp විවෘත කරන්න <ArrowUpRight />
+              </button>
+              <p>
+                පණිවිඩය යවන්න WhatsApp එකේ <strong>Send</strong> ඔබන්න.
+              </p>
+            </article>
+            <div className="extras">
+              <Link href="/contacts">Contacts සහ CSV</Link>
+              <Link href="/messages">පණිවිඩ ඉතිහාසය →</Link>
+            </div>
+          </div>
+        ) : (
+          <>
+            {" "}
+            <section>
+              <div>
+                <h1>{page}</h1>
+                <p>{details[idx]}</p>
+              </div>
+              {page !== "settings" && (
+                <button onClick={() => open(page)}>
+                  <Plus />
+                  {"New " + singular[page]}
+                </button>
+              )}
+            </section>
+            {page === "settings" ? (
+              <article className="panel">
+                <div className="extras">
+                  <Link href="/templates">Templates →</Link>
+                  <Link href="/campaigns">Campaigns →</Link>
+                </div>
+                <h2>Workspace storage</h2>
                 <p>
-                  {query
-                    ? "Try another search."
-                    : home
-                      ? "Add your first contact to start writing messages."
-                      : "Use the button above to create your first " +
-                        singular[page] +
-                        "."}
+                  Private Neon workspace for this browser. Clearing cookies
+                  loses access. Export first. Use only fictional or consenting
+                  test numbers.
                 </p>
-                {home && (
-                  <button className="light" onClick={() => open("contacts")}>
-                    <Plus />
-                    Add contact
+                <button
+                  className="light"
+                  onClick={() => {
+                    const a = document.createElement("a");
+                    a.href = URL.createObjectURL(
+                      new Blob([JSON.stringify(items, null, 2)], {
+                        type: "application/json",
+                      }),
+                    );
+                    a.download = "wa-manager.json";
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+                  }}
+                >
+                  Export data
+                </button>
+                {!items.length && (
+                  <button
+                    onClick={async () => {
+                      try {
+                        const old = JSON.parse(
+                          localStorage.getItem(localKey) || "{}",
+                        );
+                        if (!old.items?.length)
+                          throw Error("No local records.");
+                        if (
+                          confirm(
+                            "Upload old browser records to Neon? Only use test data.",
+                          )
+                        )
+                          await save(old.items);
+                      } catch (e) {
+                        err((e as Error).message);
+                      }
+                    }}
+                  >
+                    Import previous browser data
                   </button>
                 )}
-              </div>
+                <h2>Demo mode</h2>
+                <p>
+                  Open WhatsApp prepares a chat with your message. You decide
+                  whether to send it in WhatsApp. History records the link
+                  request only. Campaigns stay as drafts.
+                </p>
+              </article>
             ) : (
-              shown.map((i) => {
-                const I = icons[pages.indexOf(i.kind)];
-                return (
-                  <button
-                    className="row"
-                    key={i.id}
-                    onClick={() => open(i.kind, i)}
+              <article>
+                <div className="bar">
+                  <h2>{home ? "Recent activity" : page}</h2>
+                  {!home && (
+                    <label className="search">
+                      <Search />
+                      <input
+                        aria-label="Search"
+                        placeholder="Search…"
+                        value={query}
+                        onChange={(e) => Q(e.target.value)}
+                      />
+                    </label>
+                  )}
+                </div>
+                {page === "contacts" && (
+                  <details>
+                    <summary>Import CSV</summary>
+                    <p>
+                      name,phone,tags · Use only test numbers. Imported contacts
+                      start without consent.
+                    </p>
+                    <input
+                      aria-label="Import CSV"
+                      type="file"
+                      accept=".csv"
+                      disabled={busy}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) csv(f);
+                        e.target.value = "";
+                      }}
+                    />
+                  </details>
+                )}
+                {page === "messages" && (
+                  <select
+                    aria-label="Filter messages"
+                    value={filter}
+                    onChange={(e) => H(e.target.value)}
                   >
+                    <option>All</option>
+                    <option>Drafts</option>
+                    <option>History</option>
+                  </select>
+                )}
+                {notice && <p role="status">{notice}</p>}
+                {!shown.length ? (
+                  <div className="empty">
                     <b>
-                      <I />
+                      <Icon />
                     </b>
-                    <div>
-                      <strong>{i.name}</strong>
-                      <p>
-                        {i.body || "+" + i.phone} {i.tags && " · " + i.tags}
-                      </p>
-                    </div>
-                    <small>
-                      {i.status ||
-                        (i.kind === "contacts"
-                          ? i.consent
-                            ? "Opted in"
-                            : "No consent"
-                          : "Template")}
-                      <br />
-                      {new Date(i.date).toLocaleString()}
-                    </small>
-                    <ChevronRight />
-                  </button>
-                );
-              })
+                    <h2>
+                      {query
+                        ? "No matches"
+                        : home
+                          ? "Start with a contact"
+                          : "No " + page + " yet"}
+                    </h2>
+                    <p>
+                      {query
+                        ? "Try another search."
+                        : home
+                          ? "Add your first contact to start writing messages."
+                          : "Use the button above to create your first " +
+                            singular[page] +
+                            "."}
+                    </p>
+                    {home && (
+                      <button
+                        className="light"
+                        onClick={() => open("contacts")}
+                      >
+                        <Plus />
+                        Add contact
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  shown.map((i) => {
+                    const I = icons[pages.indexOf(i.kind)];
+                    return (
+                      <button
+                        className="row"
+                        key={i.id}
+                        onClick={() => open(i.kind, i)}
+                      >
+                        <b>
+                          <I />
+                        </b>
+                        <div>
+                          <strong>{i.name}</strong>
+                          <p>
+                            {i.body || "+" + i.phone} {i.tags && " · " + i.tags}
+                          </p>
+                        </div>
+                        <small>
+                          {i.status ||
+                            (i.kind === "contacts"
+                              ? i.consent
+                                ? "Opted in"
+                                : "No consent"
+                              : "Template")}
+                          <br />
+                          {new Date(i.date).toLocaleString()}
+                        </small>
+                        <ChevronRight />
+                      </button>
+                    );
+                  })
+                )}
+              </article>
             )}
-          </article>
+          </>
         )}
         {error && !dlg.current?.open && <p role="alert">{error}</p>}
       </main>
@@ -499,7 +592,7 @@ export default function Workspace({ page }: { page: string }) {
           <fieldset disabled={busy || locked}>
             {kind !== "messages" && (
               <label>
-                Name
+                නම
                 <input
                   required
                   maxLength={100}
@@ -511,7 +604,7 @@ export default function Workspace({ page }: { page: string }) {
             {kind === "contacts" ? (
               <>
                 <label>
-                  Phone with country code
+                  WhatsApp අංකය (07X XXX XXXX හෝ +94…)
                   <input
                     type="tel"
                     required
@@ -522,7 +615,7 @@ export default function Workspace({ page }: { page: string }) {
                   />
                 </label>
                 <label>
-                  Tags
+                  Tags (අවශ්‍ය නම්)
                   <input
                     placeholder="Retail, Colombo"
                     maxLength={180}
@@ -536,7 +629,7 @@ export default function Workspace({ page }: { page: string }) {
                     checked={form.consent}
                     onChange={(e) => patch({ consent: e.target.checked })}
                   />
-                  Has agreed to receive messages
+                  පණිවිඩ ලැබීමට එකඟ වී ඇත
                 </label>
               </>
             ) : (
@@ -655,7 +748,7 @@ export default function Workspace({ page }: { page: string }) {
               <button disabled={busy}>
                 {["messages", "campaigns"].includes(kind)
                   ? "Save draft"
-                  : "Save"}
+                  : "Save කරන්න"}
               </button>
             )}
           </footer>

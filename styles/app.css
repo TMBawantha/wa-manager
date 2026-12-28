@@ -412,3 +412,109 @@ fieldset > * {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.compose {
+  max-width: 590px;
+  margin: auto;
+  line-height: 1.6;
+}
+.compose h1 {
+  font-size: clamp(21px, 4vw, 28px);
+  letter-spacing: 0;
+  margin-bottom: 18px;
+}
+.compose article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: clamp(16px, 4vw, 30px);
+  gap: 12px;
+}
+.compose .step,
+.extras {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.step b {
+  border: 0;
+  border-radius: 50%;
+  background: #def6eb;
+  color: #086445;
+  width: 30px;
+  height: 30px;
+}
+.step:not(:first-child) {
+  margin-top: 10px;
+}
+.compose :is(button, select),
+dialog button {
+  min-height: 48px;
+  width: 100%;
+}
+.compose :is(select, textarea) {
+  font-size: 16px;
+  min-width: 0;
+  line-height: 1.65;
+}
+.compose details {
+  border: none;
+  margin: 0;
+  padding: 0;
+  color: #53605b;
+  font-size: 13px;
+}
+.compose details > * {
+  margin-bottom: 8px;
+}
+.compose .go,
+.compose .add {
+  background: #087650;
+  color: white;
+  font-size: 16px;
+  min-height: 54px;
+}
+.compose .go:hover,
+.compose .add:hover {
+  background: #08593f;
+}
+.compose p {
+  text-align: center;
+  margin: 0;
+  line-height: 1.75;
+}
+.extras {
+  justify-content: space-between;
+  font-size: 13px;
+  margin: 16px 0;
+  flex-wrap: wrap;
+}
+.compose a {
+  color: #086445;
+  padding: 10px 0;
+}
+.compose a:hover {
+  text-decoration: underline;
+}
+.sample {
+  background: #eefaf4;
+  border-radius: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 12px;
+}
+dialog section button {
+  width: auto;
+}
+@media (max-width: 799px) {
+  nav a:nth-child(4),
+  nav a:nth-child(5) {
+    display: none;
+  }
+  nav a {
+    font-size: 12px;
+  }
+  main {
+    padding-top: 18px;
+  }
+}
