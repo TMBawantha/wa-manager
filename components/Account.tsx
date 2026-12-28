@@ -3,9 +3,11 @@ import { useState, useRef } from "react";
 export default function Account({
   phone,
   disabled,
+  workspaceScope,
 }: {
   phone: string;
   disabled: boolean;
+  workspaceScope:string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [register, mode] = useState(false),
@@ -32,6 +34,7 @@ export default function Account({
         form.reset();
         document.body.style.visibility = "hidden";
         try {
+          if(phone) localStorage.removeItem("wa-compose:"+workspaceScope);
           localStorage.setItem("wa-session-change", crypto.randomUUID());
         } catch {}
         if (typeof BroadcastChannel === "function") {

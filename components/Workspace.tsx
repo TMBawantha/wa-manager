@@ -45,7 +45,7 @@ const singular: Record<string, string> = {
 };
 const details = [
   "An overview of your messaging workspace.",
-  "විස්තර වෙනස් කරන්න Contact එක ඔබන්න.",
+  "Contact එක ඔබන්න හෝ වමට swipe කරන්න.",
   "History එකේ පෙන්වන්නේ WhatsApp විවෘත කිරීමට උත්සාහ කළ වේලාවයි.",
   "එකඟ වූ අය සඳහා පණිවිඩ සැලසුම් කරන්න.",
   "නැවත භාවිත කරන පණිවිඩ මෙතැන තබන්න.",
@@ -83,6 +83,11 @@ export default function Workspace() {
     [query, Q] = useState(""),
     [form, F] = useState(blank),
     [busy, B] = useState(false);
+  const [quick, quickSet] = useState(false),
+    [num, numberSet] = useState(""),
+    [recent, recentSet] = useState<string[]>([]),
+    [stored, storedSet] = useState(true);
+  const composer = useRef<HTMLTextAreaElement>(null);
   const scope = useRef(""),
     [phone, user] = useState("");
   const rev = useRef(-1),
@@ -116,6 +121,20 @@ export default function Workspace() {
           resetSession();
           return;
         }
+        if (!scope.current)
+          try {
+            const draft = JSON.parse(
+              localStorage.getItem("wa-compose:" + data.scope) || "{}",
+            );
+            if (draft.quick === true) quickSet(true);
+            if (typeof draft.text === "string")
+              write(draft.text.slice(0, 4096));
+            if (typeof draft.recipient === "string") choose(draft.recipient);
+            if (Array.isArray(draft.recent))
+              recentSet(draft.recent.slice(0, 5));
+          } catch {
+            storedSet(false);
+          }
         scope.current = data.scope;
         user(data.phone || "");
         if (rev.current !== data.rev) {
@@ -159,6 +178,31 @@ export default function Workspace() {
     if (ready && !phone && !["dashboard", "contacts"].includes(page))
       location.replace("/");
   }, [ready, phone, page]);
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      localStorage.setItem(
+        "wa-compose:" + scope.current,
+        JSON.stringify({
+          text,
+          quick,
+          recipient: quick ? "" : recipient,
+          recent,
+        }),
+      );
+      storedSet(true);
+    } catch {
+      storedSet(false);
+    }
+  }, [ready, text, recipient, recent, quick]);
+  function selectPerson(id: string) {
+    choose(id);
+    quickSet(false);
+    if (id) {
+      recentSet((old) => [id, ...old.filter((x) => x !== id)].slice(0, 5));
+      composer.current?.focus();
+    }
+  }
   if (!pages.includes(page)) return null;
   const group = (k: string) => items.filter((i) => i.kind === k),
     contacts = group("contacts"),
@@ -264,7 +308,25 @@ export default function Workspace() {
   const eligible = contacts.filter(
     (c) => c.consent && form.targets.includes(c.id),
   );
-  const person = contacts.find((c) => c.id === recipient);
+  const digits = normalize(num);
+  const person = quick
+    ? /^[1-9]\d{7,14}$/.test(digits)
+      ? {
+          name: contacts.find((c) => c.phone === digits)?.name || "",
+          phone: digits,
+        }
+      : undefined
+    : contacts.find((c) => c.id === recipient);
+  const missingName = !!(text.includes("{{name}}") && !person?.name);
+  const hint = !person
+    ? quick
+      ? "රටේ කේතය සමඟ අංකයක් හෝ 07X XXX XXXX දෙන්න."
+      : "Contact එකක් තෝරන්න හෝ Quick Send භාවිත කරන්න."
+    : !text.trim()
+      ? "පණිවිඩය ලියන්න."
+      : missingName
+        ? "නමක් නැති නිසා {{name}} වෙනුවට නම ලියන්න."
+        : "";
   const tagsOf = (c: Item) =>
     (c.tags || "")
       .split(/[,;]/)
@@ -426,7 +488,10 @@ export default function Workspace() {
         }
         await save([{ ...item }, ...rest]);
         if (action === "start") launch(item.id);
-        if (home && kind === "contacts") choose(item.id);
+        if (home && kind === "contacts") {
+          dlg.current?.close();
+          selectPerson(item.id);
+        }
       }
       dlg.current?.close();
       Q("");
@@ -459,7 +524,7 @@ export default function Workspace() {
           </b>
           WA Manager
         </strong>
-        <Account phone={phone} disabled={busy} />
+        <Account workspaceScope={scope.current} phone={phone} disabled={busy} />
         {phone && (
           <Link
             href="/settings"
@@ -506,31 +571,86 @@ export default function Workspace() {
               <div className="step">
                 <b>1</b>කාටද?
               </div>
-              {contacts.length > 0 && (
-                <select
-                  aria-label="Contact"
-                  value={recipient}
-                  onChange={(e) => choose(e.target.value)}
+              <div className="switcher">
+                <button
+                  className={quick ? "light" : ""}
+                  aria-pressed={!quick}
+                  onClick={() => quickSet(false)}
                 >
-                  <option value="">Contact එකක් තෝරන්න</option>
-                  {contacts.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} · +{c.phone}
-                    </option>
-                  ))}
-                </select>
+                  Contacts
+                </button>
+                <button
+                  className={quick ? "" : "light"}
+                  aria-pressed={quick}
+                  onClick={() => quickSet(true)}
+                >
+                  Quick Send
+                </button>
+              </div>
+              {quick ? (
+                <label>
+                  අංකය • Save වෙන්නේ නැහැ
+                  <input
+                    type="tel"
+                    autoComplete="off"
+                    maxLength={26}
+                    placeholder="07X XXX XXXX"
+                    value={num}
+                    onChange={(e) => numberSet(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && person)
+                        composer.current?.focus();
+                    }}
+                  />
+                </label>
+              ) : (
+                <>
+                  {recent.some((id) => contacts.some((c) => c.id === id)) && (
+                    <div className="recents" aria-label="Recent contacts">
+                      {recent.map((id) => {
+                        const c = contacts.find((c) => c.id === id);
+                        return (
+                          c && (
+                            <button
+                              key={id}
+                              className="light"
+                              onClick={() => selectPerson(id)}
+                            >
+                              {c.name} · {c.phone.slice(-4)}
+                            </button>
+                          )
+                        );
+                      })}
+                    </div>
+                  )}
+                  {contacts.length > 0 && (
+                    <select
+                      aria-label="Contact"
+                      value={recipient}
+                      onChange={(e) => selectPerson(e.target.value)}
+                    >
+                      <option value="">Contact එකක් තෝරන්න</option>
+                      {contacts.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} · +{c.phone}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <button
+                    disabled={busy}
+                    className={contacts.length ? "light" : "add"}
+                    onClick={() => open("contacts")}
+                  >
+                    <Plus /> Contact එකක් එක් කරන්න
+                  </button>
+                </>
               )}
-              <button
-                disabled={busy}
-                className={contacts.length ? "light" : "add"}
-                onClick={() => open("contacts")}
-              >
-                <Plus /> Contact එකක් එක් කරන්න
-              </button>
               <div className="step">
                 <b>2</b>පණිවිඩය
               </div>
               <textarea
+                ref={composer}
                 aria-label="Message"
                 rows={4}
                 maxLength={4096}
@@ -538,6 +658,18 @@ export default function Workspace() {
                 value={text}
                 onChange={(e) => write(e.target.value)}
               />
+              {text && (
+                <div className="draftLine">
+                  <small>
+                    {stored
+                      ? "මේ browser එකේ draft එක තබා ඇත"
+                      : "Draft එක save වුණේ නැහැ"}
+                  </small>
+                  <button className="light" onClick={() => write("")}>
+                    හිස් කරන්න
+                  </button>
+                </div>
+              )}
               {phone && text.trim() && (
                 <button
                   className="light"
@@ -570,19 +702,34 @@ export default function Workspace() {
                   <Link href="/templates">Templates හදන්න →</Link>
                 </details>
               )}
-              {person && text.includes("{{name}}") && (
-                <div className="sample">{render(text, person.name)}</div>
+              {text.trim() && (
+                <div className="chatPreview">
+                  <small>
+                    WhatsApp preview {person && " · +" + person.phone}
+                  </small>
+                  <div dir="auto">
+                    {person?.name ? render(text, person.name) : text}
+                  </div>
+                </div>
               )}
+              {hint && <p role="status">{hint}</p>}
               <button
                 className="go"
-                disabled={busy || !person || !text.trim()}
+                disabled={busy || !!hint}
                 onClick={() =>
-                  run("demo", {
-                    ...blank,
-                    kind: "messages",
-                    targets: [recipient],
-                    body: text,
-                  })
+                  quick && person
+                    ? window.location.assign(
+                        "https://wa.me/" +
+                          person.phone +
+                          "?text=" +
+                          encodeURIComponent(render(text.trim(), person.name)),
+                      )
+                    : run("demo", {
+                        ...blank,
+                        kind: "messages",
+                        targets: [recipient],
+                        body: text,
+                      })
                 }
               >
                 <MessagesSquare /> WhatsApp විවෘත කරන්න <ArrowUpRight />
@@ -591,6 +738,26 @@ export default function Workspace() {
                 පණිවිඩය යවන්න WhatsApp එකේ <strong>Send</strong> ඔබන්න.
               </p>
             </article>
+            {!phone && (
+              <details className="benefits">
+                <summary>Register කළාම ලැබෙන්නේ මොනවාද?</summary>
+                <p>
+                  Templates නැවත භාවිත කරන්න. Campaign එක නවත්තපු තැනින් අරඹන්න.
+                  Birthday Wishes සහ History බලන්න.
+                </p>
+                <button
+                  onClick={() =>
+                    document
+                      .querySelector<HTMLButtonElement>(
+                        ".authActions button:last-child",
+                      )
+                      ?.click()
+                  }
+                >
+                  Register
+                </button>
+              </details>
+            )}
             <div className="extras">
               <Link href="/contacts">Contacts සහ CSV</Link>
               {phone && <Link href="/messages">පණිවිඩ ඉතිහාසය →</Link>}
@@ -642,6 +809,26 @@ export default function Workspace() {
             )}
             {page === "settings" ? (
               <article className="panel">
+                {!phone && (
+                  <details className="benefits">
+                    <summary>Register කළාම ලැබෙන්නේ මොනවාද?</summary>
+                    <p>
+                      Templates නැවත භාවිත කරන්න. Campaign එක නවත්තපු තැනින් අරඹන්න.
+                      Birthday Wishes සහ History බලන්න.
+                    </p>
+                    <button
+                      onClick={() =>
+                        document
+                          .querySelector<HTMLButtonElement>(
+                            ".authActions button:last-child",
+                          )
+                          ?.click()
+                      }
+                    >
+                      Register
+                    </button>
+                  </details>
+                )}
                 <div className="extras">
                   <Link href="/templates">Templates →</Link>
                   <Link href="/campaigns">Campaigns →</Link>
@@ -796,7 +983,10 @@ export default function Workspace() {
                   shown.map((i) => {
                     const I = icons[pages.indexOf(i.kind)];
                     return (
-                      <div key={i.id}>
+                      <div
+                        key={i.id}
+                        className={i.kind === "contacts" ? "swipeRow" : ""}
+                      >
                         <button
                           className="row"
                           key={i.id}
@@ -826,6 +1016,23 @@ export default function Workspace() {
                           </small>
                           <ChevronRight />
                         </button>
+                        {i.kind === "contacts" && (
+                          <div className="swipeTools">
+                            <button
+                              disabled={busy}
+                              onClick={() => open(i.kind, i)}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              disabled={busy}
+                              className="danger"
+                              onClick={() => run("delete", i)}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        )}
                         {i.kind === "templates" && (
                           <div className="actions">
                             <button

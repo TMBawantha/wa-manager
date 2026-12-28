@@ -1057,3 +1057,31 @@ input, progress { accent-color: var(--accent); }
   nav a { min-height: 56px; }
   nav a:first-child { font-size: 13px; }
 }
+.switcher,.draftLine,.recents,.swipeRow,.swipeTools {display:flex;align-items:center;gap:8px;min-width:0}
+.switcher button{flex:1;padding-inline:4px}
+.draftLine{justify-content:space-between}
+.draftLine button,.recents button{width:auto;flex:none}
+.recents,.swipeRow{overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.recents button{scroll-snap-align:start;max-width:90%;overflow-wrap:anywhere}
+.swipeRow>button.row{flex:0 0 100%;scroll-snap-align:start}
+.swipeTools{flex:none;scroll-snap-align:end;padding:4px}
+.chatPreview,.benefits{border-radius:14px;padding:14px;background:#e4f4ee;min-width:0}
+.chatPreview>div{margin:8px 0 0 auto;width:fit-content;max-width:95%;border-radius:14px 2px 14px 14px;background:#c6f5cf;color:#103821;padding:10px 14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;box-shadow:0 1px 2px #092f251a}
+.benefits{background:white;margin-top:16px;border:var(--line)}
+.benefits summary{cursor:pointer;font-weight:600;line-height:1.65}
+.compose label input{width:100%;margin-top:6px;font-size:16px}
+@media(prefers-color-scheme:dark){
+  :root,body{color-scheme:dark;--ink:#edf7fa;--mint:#164740;--accent:#007873;--line:1px solid #39596a;background:#081827;color:var(--ink)}
+  body :is(article,nav,dialog,.benefits,.stats a,.row,.light,.empty,.panel,.fileBox,.chatPreview,.sample,.choices button:not([aria-pressed=true])){background:#10293a;color:var(--ink);border-color:#39596a}
+  body :is(input,select,textarea,option,button.light,button.row,button.danger,.compose details,.csv,.upload){background:#0c2030;color:var(--ink);border-color:#557182}
+  body :is(p,small,.compose p,.panel p,.row small,.row p,nav a,.compose summary,label){color:#c4d8e2}
+  body :is(.compose a,.extras a,.fileActions a,.row b){color:#73e6cc}
+  body :is(button.danger,[role=alert]){color:#ffabaa}
+  body :is(button.light,button.row,nav a):hover{background:#224759;color:white}
+  body nav a[aria-current]{background:var(--accent);color:white}
+  body .chatPreview>div{background:#125441;color:#ecfff5}
+  body .compose .heading small,body .heading small{background:#204555;color:white}
+  body button.go:not(.light,.danger,.row):disabled{background:#174937;color:#a3e9bc}
+  body :is(input,textarea)::placeholder{color:#9fb7c4}
+}
+@media(prefers-color-scheme:dark){#csvPanel,.birth small{background:#183952;color:white}}
