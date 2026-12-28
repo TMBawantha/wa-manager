@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { FileUp, Download, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import {
   LayoutDashboard,
@@ -44,11 +45,14 @@ const details = [
   "An overview of your messaging workspace.",
   "විස්තර වෙනස් කරන්න Contact එක ඔබන්න.",
   "History එකේ පෙන්වන්නේ WhatsApp විවෘත කිරීමට උත්සාහ කළ වේලාවයි.",
-  "Plan group messages for opted-in contacts.",
-  "Save reusable message text.",
-  "Manage your storage and connections.",
+  "එකඟ වූ අය සඳහා පණිවිඩ සැලසුම් කරන්න.",
+  "නැවත භාවිත කරන පණිවිඩ මෙතැන තබන්න.",
+  "ඔබේ දත්ත සහ Demo සැකසුම් බලන්න.",
 ];
 export default function Workspace() {
+  const picker = useRef<HTMLInputElement>(null),
+    [csvOpen, toggleCsv] = useState(false),
+    [file, pick] = useState<File | null>(null);
   const path = usePathname();
   const page = path === "/" ? "dashboard" : path.slice(1);
   const channel = useRef<BroadcastChannel | null>(null);
@@ -159,7 +163,7 @@ export default function Workspace() {
     err("");
     N("");
     try {
-      if (file.size > 1000000) throw Error("Use a CSV below 1 MB.");
+      if (file.size > 1000000) throw Error("1 MB හෝ ඊට අඩු ගොනුවක් තෝරන්න.");
       const result = Papa.parse<Record<string, string>>(await file.text(), {
         header: true,
         delimiter: ",",
@@ -171,9 +175,7 @@ export default function Workspace() {
         !result.meta.fields?.includes("phone") ||
         !result.meta.fields.includes("name")
       )
-        throw Error(
-          "Use CSV headers name,phone,tags and quote fields containing commas.",
-        );
+        throw Error("name සහ phone තීරු බලන්න. කොමා සහිත අගයන් උද්ධෘත ලකුණු තුළ තබන්න.");
       const seen = new Set(contacts.map((c) => c.phone)),
         added: Item[] = [];
       for (const row of result.data) {
@@ -198,11 +200,13 @@ export default function Workspace() {
         });
       }
       if (added.length) await save([...added, ...items]);
+      pick(null);
+      Q("");
       N(
         added.length +
-          " imported · " +
+          " ක් එක් කළා · " +
           (result.data.length - added.length) +
-          " invalid or duplicate",
+          " ක් මඟ හැරුණා (වැරදි හෝ නැවත තිබෙන අංක)",
       );
     } catch (e) {
       err((e as Error).message);
@@ -441,9 +445,8 @@ export default function Workspace() {
                 </div>
                 <h2>Workspace storage</h2>
                 <p>
-                  Private Neon workspace for this browser. Clearing cookies
-                  loses access. Export first. Use only fictional or consenting
-                  test numbers.
+                  මේ browser එකට අදාළ දත්ත Neon එකේ තබනවා. Cookies ඉවත් කිරීමට කලින්
+                  දත්ත බාගන්න.{" "}
                 </p>
                 <button
                   className="light"
@@ -486,57 +489,99 @@ export default function Workspace() {
                 )}
                 <h2>Demo mode</h2>
                 <p>
-                  Open WhatsApp prepares a chat with your message. You decide
-                  whether to send it in WhatsApp. History records the link
-                  request only. Campaigns stay as drafts.
+                  පණිවිඩය යවන්න WhatsApp එකේ Send ඔබන්න. History එකේ සටහන් වන්නේ link
+                  එක විවෘත කිරීමට ගත් උත්සාහයයි.{" "}
                 </p>
               </article>
             ) : (
               <article>
                 <div className="bar">
-                  <h2>{home ? "Recent activity" : page}</h2>
-                  {!home && (
-                    <label className="search">
-                      <Search />
-                      <input
-                        aria-label="Search"
-                        placeholder="Search…"
-                        value={query}
-                        onChange={(e) => Q(e.target.value)}
-                      />
-                    </label>
+                  <label className="search">
+                    <Search />
+                    <input
+                      aria-label="Search"
+                      placeholder="සොයන්න…"
+                      value={query}
+                      onChange={(e) => Q(e.target.value)}
+                    />
+                  </label>
+                  {page === "messages" && (
+                    <select
+                      aria-label="Filter messages"
+                      value={filter}
+                      onChange={(e) => H(e.target.value)}
+                    >
+                      <option value="All">සියල්ල</option>
+                      <option>Drafts</option>
+                      <option>History</option>
+                    </select>
+                  )}
+                  {page === "contacts" && (
+                    <button
+                      className="light"
+                      disabled={busy}
+                      aria-expanded={csvOpen}
+                      aria-controls="csvPanel"
+                      onClick={() => toggleCsv(!csvOpen)}
+                    >
+                      <FileUp />
+                      Import CSV
+                      <ChevronDown />
+                    </button>
                   )}
                 </div>
-                {page === "contacts" && (
-                  <details>
-                    <summary>Import CSV</summary>
+                {page === "contacts" && csvOpen && (
+                  <div id="csvPanel">
+                    <h2>CSV එකෙන් Contacts එකතු කරන්න</h2>
                     <p>
-                      name,phone,tags · Use only test numbers. Imported contacts
-                      start without consent.
+                      පළමු පේළියේ <code>name</code> සහ <code>phone</code> අවශ්‍යයි.{" "}
+                      <code>tags</code> කැමති නම් එක් කරන්න.
                     </p>
-                    <input
-                      aria-label="Import CSV"
-                      type="file"
-                      accept=".csv"
-                      disabled={busy}
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) csv(f);
-                        e.target.value = "";
-                      }}
-                    />
-                  </details>
-                )}
-                {page === "messages" && (
-                  <select
-                    aria-label="Filter messages"
-                    value={filter}
-                    onChange={(e) => H(e.target.value)}
-                  >
-                    <option>All</option>
-                    <option>Drafts</option>
-                    <option>History</option>
-                  </select>
+                    <div className="fileActions">
+                      <input
+                        hidden
+                        ref={picker}
+                        type="file"
+                        accept=".csv,text/csv"
+                        aria-label="CSV file"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) {
+                            pick(f);
+                            N("");
+                            err("");
+                          }
+                          e.target.value = "";
+                        }}
+                      />
+                      <button
+                        className="light"
+                        disabled={busy}
+                        onClick={() => picker.current?.click()}
+                      >
+                        <FileUp />
+                        {file ? "ගොනුව වෙනස් කරන්න" : "CSV ගොනුව තෝරන්න"}
+                      </button>
+                      <a
+                        download="contacts.csv"
+                        href="data:text/csv;charset=utf-8,%EF%BB%BFname%2Cphone%2Ctags%0D%0A"
+                      >
+                        <Download /> හිස් CSV ආකෘතිය
+                      </a>
+                    </div>
+                    {file && (
+                      <div className="chosen">
+                        <strong>{file.name}</strong>
+                        <button disabled={busy} onClick={() => csv(file)}>
+                          {busy ? "එක් කරමින්…" : "Import කරන්න"}
+                        </button>
+                      </div>
+                    )}
+                    <p>
+                      උපරිම 1 MB. පරීක්ෂණ අංක පමණක් භාවිත කරන්න. පණිවිඩ ලැබීමට එකඟතාව
+                      වෙනම සලකුණු කරන්න.
+                    </p>
+                  </div>
                 )}
                 {notice && <p role="status">{notice}</p>}
                 {!shown.length ? (
@@ -546,29 +591,20 @@ export default function Workspace() {
                     </b>
                     <h2>
                       {query
-                        ? "No matches"
-                        : home
-                          ? "Start with a contact"
-                          : "No " + page + " yet"}
+                        ? "ගැළපෙන ප්‍රතිඵල නැහැ"
+                        : page === "messages" && filter !== "All"
+                          ? filter + " නැහැ"
+                          : "තවම " + page + " නැහැ"}
                     </h2>
                     <p>
                       {query
-                        ? "Try another search."
-                        : home
-                          ? "Add your first contact to start writing messages."
-                          : "Use the button above to create your first " +
-                            singular[page] +
-                            "."}
+                        ? "වෙනත් වචනයක් සොයන්න."
+                        : page === "contacts"
+                          ? "එක අංකයක් හෝ CSV ගොනුවකින් අංක කිහිපයක් එක් කරන්න."
+                          : page === "messages"
+                            ? "පණිවිඩයක් ලියා Draft එකක් ලෙස තබාගන්න."
+                            : "ඉහළ බොත්තමෙන් පළමු " + singular[page] + " එක හදන්න."}
                     </p>
-                    {home && (
-                      <button
-                        className="light"
-                        onClick={() => open("contacts")}
-                      >
-                        <Plus />
-                        Add contact
-                      </button>
-                    )}
                   </div>
                 ) : (
                   shown.map((i) => {
@@ -687,12 +723,12 @@ export default function Workspace() {
               <>
                 {kind === "messages" && (
                   <label>
-                    Recipient
+                    කාටද?
                     <select
                       value={form.targets[0] || ""}
                       onChange={(e) => patch({ targets: [e.target.value] })}
                     >
-                      <option value="">Choose contact</option>
+                      <option value="">Contact එකක් තෝරන්න</option>
                       {contacts.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name} +{c.phone}
@@ -744,7 +780,7 @@ export default function Workspace() {
                   </select>
                 )}
                 <label>
-                  Message
+                  පණිවිඩය
                   <textarea
                     required
                     rows={5}
@@ -777,7 +813,7 @@ export default function Workspace() {
                     disabled={!selected.length || !form.body.trim()}
                     onClick={() => run("demo")}
                   >
-                    Open WhatsApp · Demo
+                    WhatsApp විවෘත කරන්න
                   </button>
                 )}
               </>
@@ -798,7 +834,7 @@ export default function Workspace() {
             {!locked && (
               <button disabled={busy}>
                 {["messages", "campaigns"].includes(kind)
-                  ? "Save draft"
+                  ? "Draft එක තබන්න"
                   : "Save කරන්න"}
               </button>
             )}
