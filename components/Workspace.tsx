@@ -16,7 +16,6 @@ import {
   Monitor,
   Cloud,
   ChevronRight,
-  Send,
 } from "lucide-react";
 import { blank, localKey, type Item } from "@/lib/store";
 import Papa from "papaparse";
@@ -51,14 +50,12 @@ const details = [
 export default function Workspace({ page }: { page: string }) {
   const [items, set] = useState<Item[]>([]),
     [ready, readySet] = useState(false),
-    [test, T] = useState(false),
     [filter, H] = useState("All"),
     [notice, N] = useState(""),
     [error, err] = useState(""),
     [query, Q] = useState(""),
     [form, F] = useState(blank),
-    [busy, B] = useState(false),
-    [password, P] = useState("");
+    [busy, B] = useState(false);
   const rev = useRef(-1),
     dlg = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -86,8 +83,6 @@ export default function Workspace({ page }: { page: string }) {
     kind = form.kind;
   function open(k: string, data: Partial<Item> = {}) {
     err("");
-    T(false);
-    P("");
     F({ ...blank, kind: k, ...data });
     dlg.current?.showModal();
   }
@@ -224,68 +219,9 @@ export default function Workspace({ page }: { page: string }) {
           window.location.assign(url);
           return;
         }
-        if (action === "send") {
-          if (
-            !password ||
-            !eligible.length ||
-            !confirm(
-              "Send " +
-                (test ? "hello_world" : "this message") +
-                " via Meta to " +
-                eligible.map((c) => "+" + c.phone).join(", ") +
-                "? Charges may apply.",
-            )
-          )
-            return;
-          let log = eligible.map((c) => ({
-            ...item,
-            id: crypto.randomUUID(),
-            kind: "messages",
-            name: c.name,
-            phone: c.phone,
-            targets: [c.id],
-            body: test ? "hello_world (en_US)" : render(item.body, c.name),
-            status: "Not attempted",
-          }));
-          const remaining =
-            kind === "campaigns"
-              ? [{ ...item, status: "Campaign · see Messages" }, ...rest]
-              : rest;
-          await save([...log, ...remaining]);
-          for (const entry of log) {
-            entry.status = "Attempted · check Meta";
-            entry.date = Date.now();
-            await save([...log, ...remaining]);
-            try {
-              const r = await fetch("/api/send", {
-                method: "POST",
-                headers,
-                body: JSON.stringify({
-                  to: entry.phone,
-                  body: entry.body,
-                  password,
-                  test,
-                }),
-              });
-              entry.status = r.ok
-                ? "Accepted by Meta"
-                : (await r.json()).error || "Failed";
-            } catch {
-              entry.status = "Unknown · check Meta";
-            }
-            await save([...log, ...remaining]);
-            if (entry.status !== "Accepted by Meta") break;
-          }
-          N(
-            log.filter((e) => e.status === "Accepted by Meta").length +
-              " accepted · " +
-              (log.find((e) => e.status !== "Accepted by Meta")?.status ||
-                "See Messages"),
-          );
-        } else await save([{ ...item }, ...rest]);
+        await save([{ ...item }, ...rest]);
       }
       dlg.current?.close();
-      P("");
       Q("");
     } catch (e) {
       err(e instanceof Error ? e.message : "Could not save.");
@@ -316,7 +252,7 @@ export default function Workspace({ page }: { page: string }) {
           WA Manager
         </strong>
         <small>
-          <Cloud /> Neon{" "}
+          <Cloud /> Demo · Neon
         </small>
       </header>
       <nav>
@@ -410,12 +346,11 @@ export default function Workspace({ page }: { page: string }) {
                 Import previous browser data
               </button>
             )}
-            <h2>WhatsApp Cloud API</h2>
+            <h2>Demo mode</h2>
             <p>
-              Sending requires server credentials and your API password. Saving
-              needs internet. Use free-form messages only within an active
-              customer service window. Templates here are saved text, not
-              Meta-approved templates.
+              Open WhatsApp prepares a chat with your message. You decide
+              whether to send it in WhatsApp. History records the link request
+              only. Campaigns stay as drafts.
             </p>
           </article>
         ) : (
@@ -537,7 +472,6 @@ export default function Workspace({ page }: { page: string }) {
           if (busy) e.preventDefault();
         }}
         onClose={() => {
-          P("");
           err("");
         }}
       >
@@ -702,30 +636,6 @@ export default function Workspace({ page }: { page: string }) {
                     Open WhatsApp · Demo
                   </button>
                 )}
-                {kind !== "templates" && !locked && (
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={test}
-                      onChange={(e) => {
-                        T(e.target.checked);
-                        if (e.target.checked) patch({ body: "hello_world" });
-                      }}
-                    />
-                    API test · send Meta’s hello_world instead of text
-                  </label>
-                )}
-                {kind !== "templates" && !locked && (
-                  <label>
-                    API password · opted-in contacts only
-                    <input
-                      type="password"
-                      autoComplete="off"
-                      value={password}
-                      onChange={(e) => P(e.target.value)}
-                    />
-                  </label>
-                )}
               </>
             )}
           </fieldset>
@@ -746,16 +656,6 @@ export default function Workspace({ page }: { page: string }) {
                 {["messages", "campaigns"].includes(kind)
                   ? "Save draft"
                   : "Save"}
-              </button>
-            )}
-            {!locked && ["messages", "campaigns"].includes(kind) && (
-              <button
-                type="button"
-                disabled={busy || !password || !eligible.length}
-                onClick={() => run("send")}
-              >
-                <Send />
-                Send
               </button>
             )}
           </footer>
