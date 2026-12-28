@@ -212,7 +212,7 @@ export default function Birthdays({
             add(contacts.find((x) => x.id === e.target.value));
         }}
       >
-        <option value="">＋ උපන්දිනයක් එක් කරන්න</option>
+        <option value="">+ උපන්දිනයක් එක් කරන්න</option>
         <option value="new">අලුත් Contact එකක්</option>
         {contacts.map((x) => (
           <option key={x.id} value={x.id}>
