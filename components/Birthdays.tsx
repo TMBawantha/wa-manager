@@ -181,7 +181,7 @@ export default function Birthdays({
               <button
                 disabled={busy || !wish.trim() || done}
                 onClick={() => send(c, wish.trim() + " " + c.name)}
-                className="light"
+                className="go"
               >
                 WhatsApp · Text only <ArrowUpRight />
               </button>

@@ -3,10 +3,10 @@
 }
 body {
   margin: 0;
-  color: #171717;
+  color: var(--ink);
   background: #fafafa;
   font-size: 14px;
-  --line: 1px solid #e6e6e6;
+  --line: 1px solid #cfe5df;
 }
 header,
 section,
@@ -148,7 +148,7 @@ textarea {
   min-height: 40px;
 }
 button {
-  background: #171717;
+  background: var(--ink);
   color: white;
   border: none;
   cursor: pointer;
@@ -165,7 +165,7 @@ button:disabled {
 .light,
 .danger {
   background: white;
-  color: #171717;
+  color: var(--ink);
   border: var(--line);
 }
 .danger {
@@ -469,7 +469,7 @@ dialog button {
 }
 .compose .go,
 .compose .add {
-  background: #087650;
+  background: #00736e;
   color: white;
   font-size: 16px;
   min-height: 54px;
@@ -542,9 +542,9 @@ dialog section button {
 }
 
 :root {
-  --accent: #087650;
-  --mint: #e7f6ef;
-  --ink: #142c24;
+  --accent: #00736e;
+  --mint: #d5f6ed;
+  --ink: #102940;
 }
 body {
   color: var(--ink);
@@ -771,49 +771,6 @@ dialog .check {
     font-size: 15px;
   }
 }
-/* Geist neutral surfaces and controls */
-:root {
-  --accent: #171717;
-  --ink: #171717;
-  --mint: #f2f2f2;
-}
-body {
-  background: #fafafa;
-  --line: 1px solid #e5e5e5;
-}
-header b,
-body button:not(.light, .danger, .row),
-.compose .go,
-.compose .add {
-  background: #171717;
-}
-body button:not(.light, .danger, .row):hover {
-  background: #333;
-}
-nav a[aria-current],
-.empty b,
-.row b,
-.compose .step b {
-  color: #171717;
-  background: #f2f2f2;
-}
-.compose a,
-.extras a,
-.fileActions a {
-  color: #171717;
-}
-article,
-dialog {
-  border-radius: 14px;
-  box-shadow: 0 2px 4px #00000006;
-}
-button.light,
-input:not([type="checkbox"]),
-textarea,
-select {
-  border: 1px solid #dedede;
-  box-shadow: 0 1px 2px #00000008;
-}
 header b {
   height: 32px;
   width: 32px;
@@ -887,7 +844,7 @@ header b {
 }
 .choices [aria-pressed="true"] {
   background: #eee;
-  border-color: #171717;
+  border-color: var(--ink);
 }
 .choices button {
   padding-inline: 6px;
@@ -1036,4 +993,67 @@ dialog select {
   .authActions button {
     padding-inline: 8px;
   }
+}
+
+/* Shared coastal palette */
+body {
+  --line: 1px solid #c8e2dd;
+  background: linear-gradient(155deg,#d5f6ed,#effbf8 65%) fixed;
+  min-height: 100dvh;
+}
+header {
+  background: #0b223c;
+  color: white;
+  border: none;
+}
+header b, header .mobile-settings[aria-current] {
+  color: #0b223c;
+  background: #58e3c4;
+}
+header .authActions .light {
+  background: #183952;
+  border-color: #638598;
+  color: white;
+}
+header .authActions button:not(.light):not(.row):not(.danger) {
+  color: #082a39;
+  background: #62edce;
+}
+header .authActions button:hover { filter: brightness(1.1); }
+nav { color: #38536a; box-shadow: 0 0 24px #1033450c; }
+nav a { border-radius: 12px; min-height: 48px; }
+nav a[aria-current], .compose .step b, .choices button[aria-pressed=true] {
+  background: var(--accent);
+  color: white;
+  border-color: transparent;
+}
+nav a[aria-current] { box-shadow: 0 3px 9px #006b6426; }
+article, dialog, .stats a {
+  background: white;
+  border: var(--line);
+  border-radius: 18px;
+  box-shadow: 0 8px 28px #14463e0d;
+  color: var(--ink);
+}
+dialog::backdrop { background: #051f36a8; }
+button, input:not([type=checkbox]), select, textarea {
+  border-radius: 11px;
+  min-height: 46px;
+}
+input:not([type=checkbox]), select, textarea, button.light {
+  border: 1px solid #91afa9;
+  color: var(--ink);
+}
+body button.go:not(.light,.danger,.row) { background: #087c40; color: white; }
+body button.go:not(.light,.danger,.row):hover { background: #056234; }
+body button.go:not(.light,.danger,.row):disabled { opacity: 1; background: #daf3e3; color: #246242; }
+.compose a, .extras a, .fileActions a { color: #006962; }
+.compose .step, .compose p, .compose h1, nav a { letter-spacing: normal; line-height: 1.55; }
+.compose p, .panel p, small { color: #455e70; }
+input, progress { accent-color: var(--accent); }
+:focus-visible { outline: 3px solid #00837c; outline-offset: 2px; }
+@media(max-width:799px) {
+  dialog { border-radius: 22px 22px 0 0; }
+  nav a { min-height: 56px; }
+  nav a:first-child { font-size: 13px; }
 }

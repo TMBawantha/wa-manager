@@ -920,7 +920,7 @@ export default function Workspace() {
                   </small>
                   <div>{render(campaign.body, current.name)}</div>
                 </div>
-                <button onClick={() => advance("open")}>
+                <button className="go" onClick={() => advance("open")}>
                   WhatsApp විවෘත කරන්න <ArrowUpRight />
                 </button>
                 <small>
@@ -1224,6 +1224,7 @@ export default function Workspace() {
                   <button
                     type="button"
                     disabled={!selected.length || !form.body.trim()}
+                    className="go"
                     onClick={() => run("demo")}
                   >
                     WhatsApp විවෘත කරන්න
