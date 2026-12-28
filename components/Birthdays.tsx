@@ -15,12 +15,14 @@ function nextDay(s: string, now: Date) {
   return date(y) < now ? date(y + 1) : date(y);
 }
 export default function Birthdays({
+  template,
   contacts,
   add,
   mark,
   busy,
   send,
 }: {
+  template: string;
   contacts: Item[];
   add: (contact?: Item) => void;
   mark: (c: Item, key: string) => Promise<void>;
@@ -29,7 +31,7 @@ export default function Birthdays({
 }) {
   const [id, pick] = useState(""),
     [theme, color] = useState(0),
-    [wish, write] = useState("සුබ උපන්දිනයක්!"),
+    [wish, write] = useState(template),
     [error, err] = useState(""),
     [clock, tick] = useState(Date.now());
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -37,7 +39,10 @@ export default function Birthdays({
     const timer = setInterval(() => tick(Date.now()), 60000);
     return () => clearInterval(timer);
   }, []);
-  const now = new Date(clock);
+  useEffect(() => write(template), [template]);
+  const now = new Date(
+    new Date(clock + 19800000).toISOString().slice(0, 10) + "T00:00:00",
+  );
   now.setHours(0, 0, 0, 0);
   const list = contacts
     .filter((c) => validDay(c.birthday || ""))
@@ -79,7 +84,12 @@ export default function Birthdays({
     ctx.font = "500 34px sans-serif";
     ctx.fillText(title, 540, 110);
     ctx.font = "bold 82px sans-serif";
-    ctx.fillText(wish || "Happy birthday!", 540, 892, 960);
+    ctx.fillText(
+      wish.replaceAll("{{name}}", () => c.name) || "Happy birthday!",
+      540,
+      892,
+      960,
+    );
     ctx.fillStyle = pop;
     ctx.font = "bold 100px sans-serif";
     ctx.fillText(c.name, 540, 1050, 950);
@@ -179,8 +189,13 @@ export default function Birthdays({
               </div>
               {error && <p role="alert">{error}</p>}
               <button
-                disabled={busy || !wish.trim() || done}
-                onClick={() => send(c, wish.trim() + " " + c.name)}
+                disabled={!c.consent || busy || !wish.trim() || done}
+                onClick={() =>
+                  send(
+                    c,
+                    wish.trim().replaceAll("{{name}}", () => c.name),
+                  )
+                }
                 className="go"
               >
                 WhatsApp · Text only <ArrowUpRight />

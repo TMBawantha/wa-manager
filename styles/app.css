@@ -1067,3 +1067,16 @@ input,progress{accent-color:var(--accent)}
   body header .authActions .light,body .compose .benefits summary,body .compose .switcher button.light,body header b,body .step b,body .choices button[aria-pressed=true]{color:#d5e5d8}
   body .compose .switcher button[aria-pressed=true],body .compose button.add:not(.light,.danger,.row){background:#364a3b;color:#f2f4f0;border-color:#56695b}
 }
+.planner .bar,.planner .month{display:flex;align-items:center;gap:4px}
+.planner .bar strong{margin-right:auto;font-size:15px}
+.planner .bar button{padding:0 10px;min-width:38px}
+.planner .month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;margin:18px 0;gap:2px}
+.planner .month small{background:none;padding:0;width:auto;height:auto;display:block;margin:0 0 6px}
+article.planner .month button{display:flex;flex-direction:column;gap:2px;position:relative;border:0;background:transparent;color:inherit;padding:0;min-width:0;height:54px;border-radius:10px;font-size:14px}
+article.planner .month button:hover{background:#879d9026}
+article.planner .month button[aria-current]{outline:1px solid #608574;outline-offset:-2px}
+article.planner .month button[aria-pressed=true]{background:#406851;color:white}
+.planner .month span{font-size:11px;max-width:95%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.planner .event{width:100%;margin:8px 0;overflow-wrap:anywhere;opacity:1}
+.planner>small{display:block;background:none;width:auto;height:auto;margin:10px 0;text-align:left;line-height:1.6}
+@media(max-width:650px){article.planner .month button{height:42px}.planner .month span{position:absolute;bottom:4px;width:5px;height:5px;border-radius:50%;background:currentColor;font-size:0}.planner .bar button{padding:0 7px}}

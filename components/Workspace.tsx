@@ -2,6 +2,14 @@
 import { useState, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { FileUp, Download, ChevronDown } from "lucide-react";
+import {
+  Planner,
+  Timing,
+  caption,
+  birthday,
+  todaySL,
+  occurrence,
+} from "./Planner";
 import Birthdays, { validDay } from "./Birthdays";
 import Account from "./Account";
 import Link from "next/link";
@@ -203,8 +211,16 @@ export default function Workspace() {
       composer.current?.focus();
     }
   }
+  const [today, daySet] = useState(todaySL),
+    [runDay, setDay] = useState("");
+  useEffect(() => {
+    const timer = setInterval(() => daySet(todaySL()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  const seed =
+    phone && !items.some((i) => i.id === birthday.id) ? [birthday] : [];
   if (!pages.includes(page)) return null;
-  const group = (k: string) => items.filter((i) => i.kind === k),
+  const group = (k: string) => [...seed, ...items].filter((i) => i.kind === k),
     contacts = group("contacts"),
     messages = group("messages"),
     home = page === "dashboard",
@@ -216,7 +232,12 @@ export default function Workspace() {
     filterTag("");
     show("");
     editing.current = rev.current;
-    F({ ...blank, kind: k, ...data });
+    F({
+      ...blank,
+      kind: k,
+      ...data,
+      when: data.repeat ? data.when || today : data.when,
+    });
     dlg.current?.showModal();
   }
   function patch(v: Partial<Item>) {
@@ -350,7 +371,8 @@ export default function Workspace() {
         ? contacts
         : selected;
   const sample = samples.find((c) => c.id === preview) || samples[0];
-  const campaign = group("campaigns").find((i) => i.id === active);
+  const source = group("campaigns").find((i) => i.id === active);
+  const campaign = source && occurrence(source, runDay, opted);
   const audience = opted.filter((c) => campaign?.targets.includes(c.id));
   const done = audience.filter((c) => campaign?.done?.includes(c.id));
   const pending = audience.filter(
@@ -359,7 +381,8 @@ export default function Workspace() {
   );
   const skipped = audience.filter((c) => campaign?.skipped?.includes(c.id));
   const current = pending.find((c) => c.id === campaign?.current) || pending[0];
-  function launch(id: string) {
+  function launch(id: string, d = today) {
+    setDay(d);
     err("");
     start(id);
     dlg.current?.close();
@@ -374,7 +397,20 @@ export default function Workspace() {
     err("");
     try {
       const next = { ...campaign, current: c.id };
-      const rows = items.map((i) => (i.id === active ? next : i));
+      const progress = () => ({
+        done: next.done,
+        skipped: next.skipped,
+        current: next.current,
+      });
+      const rows = items.map((i) =>
+        i.id === active
+          ? i.repeat
+            ? { ...i, runs: { ...i.runs, [runDay]: progress() } }
+            : next
+          : mode === "done" && campaign.repeat === "birthday" && i.id === c.id
+            ? { ...i, wished: runDay.slice(0, 4) + "-" + c.birthday }
+            : i,
+      );
       if (mode === "open") {
         const body = render(campaign.body, c.name);
         if (
@@ -408,7 +444,13 @@ export default function Workspace() {
       if (mode === "done") next.done = [...(campaign.done || []), c.id];
       if (mode !== "revisit")
         next.current = pending.find((p) => p.id !== c.id)?.id || "";
-      await save(rows);
+      await save(
+        rows.map((i) =>
+          i.id === active && i.repeat
+            ? { ...i, runs: { ...i.runs, [runDay]: progress() } }
+            : i,
+        ),
+      );
     } catch (e) {
       err(e instanceof Error ? e.message : "Save failed");
     } finally {
@@ -445,6 +487,7 @@ export default function Workspace() {
           phone: normalize(form.phone),
           status: "",
         };
+        if (item.repeat && !item.when) throw Error("දිනය තෝරන්න.");
         if (kind !== "messages" && !item.name) throw Error("Add a name.");
         if (kind === "contacts") {
           if (item.birthday && !validDay(item.birthday))
@@ -487,7 +530,23 @@ export default function Workspace() {
           return;
         }
         await save([{ ...item }, ...rest]);
-        if (action === "start") launch(item.id);
+        if (kind === "campaigns" && item.repeat) {
+          window.dispatchEvent(
+            new CustomEvent("wa-date", {
+              detail:
+                item.repeat === "once" || item.when! > today
+                  ? item.when
+                  : today,
+            }),
+          );
+          if (
+            page === "templates" &&
+            !(action === "start" && occurrence(item, today, opted))
+          )
+            window.location.assign("/campaigns");
+        }
+        if (action === "start" && occurrence(item, today, opted))
+          launch(item.id);
         if (home && kind === "contacts") {
           dlg.current?.close();
           selectPerson(item.id);
@@ -779,7 +838,20 @@ export default function Workspace() {
               )}
             </section>
             {page === "campaigns" && (
+              <Planner
+                rows={group("campaigns")}
+                people={opted}
+                today={today}
+                create={(when) => open("campaigns", { when, repeat: "once" })}
+                start={launch}
+              />
+            )}
+            {page === "templates" && (
               <Birthdays
+                template={
+                  group("templates").find((t) => t.id === birthday.id)?.body ||
+                  birthday.body
+                }
                 contacts={contacts}
                 busy={busy}
                 add={(contact) => open("contacts", contact)}
@@ -1012,7 +1084,8 @@ export default function Workspace() {
                                     : "No consent"
                                   : "Template")}
                             <br />
-                            {new Date(i.date).toLocaleString()}
+                            {caption(i) ||
+                              (i.date ? new Date(i.date).toLocaleString() : "")}
                           </small>
                           <ChevronRight />
                         </button>
@@ -1048,6 +1121,8 @@ export default function Workspace() {
                                 open("campaigns", {
                                   name: i.name,
                                   body: i.body,
+                                  repeat: i.repeat,
+                                  when: i.when || today,
                                 })
                               }
                             >
@@ -1055,7 +1130,17 @@ export default function Workspace() {
                             </button>
                           </div>
                         )}
-                        {i.kind === "campaigns" && (
+                        {i.kind === "campaigns" && i.repeat && (
+                          <div className="actions">
+                            <span>{caption(i)}</span>
+                            {occurrence(i, today, opted) && (
+                              <button onClick={() => launch(i.id)}>
+                                අද · Queue
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        {i.kind === "campaigns" && !i.repeat && (
                           <div className="actions">
                             <span>
                               {
@@ -1156,7 +1241,7 @@ export default function Workspace() {
               className="light"
               onClick={() => {
                 queue.current?.close();
-                open("campaigns", campaign);
+                open("campaigns", source);
               }}
             >
               Edit campaign
@@ -1348,17 +1433,35 @@ export default function Workspace() {
                     ) : null}
                   </div>
                 )}
+                {(kind === "campaigns" || kind === "templates") && (
+                  <Timing item={form} patch={patch} />
+                )}
                 {kind !== "templates" && group("templates").length > 0 && (
                   <select
                     aria-label="Insert template"
                     value=""
-                    onChange={(e) =>
-                      patch({ body: form.body + e.target.value })
-                    }
+                    onChange={(e) => {
+                      const t = group("templates").find(
+                        (x) => x.id === e.target.value,
+                      );
+                      if (t)
+                        patch(
+                          kind === "campaigns"
+                            ? {
+                                body: t.body,
+                                name: form.name || t.name,
+                                repeat: t.repeat || form.repeat,
+                                when: t.repeat
+                                  ? t.when || form.when || today
+                                  : form.when,
+                              }
+                            : { body: form.body + t.body },
+                        );
+                    }}
                   >
                     <option value="">Insert template</option>
                     {group("templates").map((t) => (
-                      <option key={t.id} value={t.body}>
+                      <option key={t.id} value={t.id}>
                         {t.name}
                       </option>
                     ))}
@@ -1447,14 +1550,18 @@ export default function Workspace() {
                 }
                 onClick={() => run("start")}
               >
-                Save &amp; {form.current !== undefined ? "Resume" : "Start"} (
-                {eligible.length})
+                {form.repeat
+                  ? "Schedule"
+                  : form.current !== undefined
+                    ? "Resume"
+                    : "Start"}{" "}
+                ({eligible.length})
               </button>
             )}
           </fieldset>
           {error && <p role="alert">{error}</p>}
           <footer>
-            {form.id && (
+            {form.id && form.id !== birthday.id && (
               <button
                 type="button"
                 className="danger"

@@ -1,4 +1,10 @@
 export type Item = {
+  repeat?: string;
+  when?: string;
+  runs?: Record<
+    string,
+    { done?: string[]; skipped?: string[]; current?: string }
+  >;
   done?: string[];
   skipped?: string[];
   current?: string;
