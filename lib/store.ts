@@ -1,4 +1,7 @@
 export type Item = {
+  done?: string[];
+  skipped?: string[];
+  current?: string;
   birthday?: string;
   wished?: string;
   tags?: string;

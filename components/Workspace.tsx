@@ -52,6 +52,12 @@ const details = [
   "ඔබේ දත්ත සහ Demo සැකසුම් බලන්න.",
 ];
 export default function Workspace() {
+  const [search, find] = useState(""),
+    [tag, filterTag] = useState(""),
+    [preview, show] = useState(""),
+    [active, start] = useState("");
+  const queue = useRef<HTMLDialogElement>(null),
+    editor = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null),
     [csvOpen, toggleCsv] = useState(false),
     [file, pick] = useState<File | null>(null);
@@ -145,6 +151,9 @@ export default function Workspace() {
     kind = form.kind;
   function open(k: string, data: Partial<Item> = {}) {
     err("");
+    find("");
+    filterTag("");
+    show("");
     editing.current = rev.current;
     F({ ...blank, kind: k, ...data });
     dlg.current?.showModal();
@@ -152,11 +161,12 @@ export default function Workspace() {
   function patch(v: Partial<Item>) {
     F({ ...form, ...v });
   }
+  const snapshotRevision = rev.current;
   async function save(next: Item[]) {
     const r = await fetch("/api/workspace", {
       method: "PUT",
       headers: { ...headers, "X-Scope": scope.current },
-      body: JSON.stringify({ items: next, rev: rev.current }),
+      body: JSON.stringify({ items: next, rev: snapshotRevision }),
     });
     if (!r.ok)
       throw Error(
@@ -168,7 +178,7 @@ export default function Workspace() {
       );
     const saved = await r.json();
     channel.current?.postMessage("changed");
-    if (rev.current > saved.rev) return;
+    if (rev.current > saved.rev) throw Error("දත්ත වෙනස් වී ඇත. නැවත බලන්න.");
     generation.current++;
     sync("");
     rev.current = saved.rev;
@@ -238,6 +248,94 @@ export default function Workspace() {
     (c) => c.consent && form.targets.includes(c.id),
   );
   const person = contacts.find((c) => c.id === recipient);
+  const tagsOf = (c: Item) =>
+    (c.tags || "")
+      .split(/[,;]/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+  const opted = contacts.filter((c) => c.consent);
+  const matches = opted.filter(
+    (c) =>
+      (!tag || tagsOf(c).includes(tag)) &&
+      [c.name, c.phone, c.tags]
+        .join(" ")
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
+  );
+  const all =
+    matches.length > 0 && matches.every((c) => form.targets.includes(c.id));
+  const samples =
+    kind === "campaigns"
+      ? eligible
+      : kind === "templates"
+        ? contacts
+        : selected;
+  const sample = samples.find((c) => c.id === preview) || samples[0];
+  const campaign = group("campaigns").find((i) => i.id === active);
+  const audience = opted.filter((c) => campaign?.targets.includes(c.id));
+  const done = audience.filter((c) => campaign?.done?.includes(c.id));
+  const pending = audience.filter(
+    (c) =>
+      !campaign?.done?.includes(c.id) && !campaign?.skipped?.includes(c.id),
+  );
+  const skipped = audience.filter((c) => campaign?.skipped?.includes(c.id));
+  const current = pending.find((c) => c.id === campaign?.current) || pending[0];
+  function launch(id: string) {
+    err("");
+    start(id);
+    dlg.current?.close();
+    queue.current?.showModal();
+  }
+  async function advance(
+    mode: "open" | "done" | "skip" | "revisit",
+    c = current,
+  ) {
+    if (!campaign || busy || !c?.consent || !audience.includes(c)) return;
+    B(true);
+    err("");
+    try {
+      const next = { ...campaign, current: c.id };
+      const rows = items.map((i) => (i.id === active ? next : i));
+      if (mode === "open") {
+        const body = render(campaign.body, c.name);
+        if (
+          !/^[1-9]\d{7,14}$/.test(c.phone) ||
+          !body.trim() ||
+          body.length > 4096
+        )
+          throw Error("අංකය හෝ පණිවිඩය පරීක්ෂා කරන්න.");
+        // A successful revision-checked write confirms the consenting snapshot is still current.
+        await save([
+          {
+            ...blank,
+            id: crypto.randomUUID(),
+            kind: "messages",
+            name: c.name,
+            phone: c.phone,
+            targets: [c.id],
+            body,
+            date: Date.now(),
+            status: "Demo · link requested",
+          },
+          ...rows,
+        ]);
+        location.assign(
+          "https://wa.me/" + c.phone + "?text=" + encodeURIComponent(body),
+        );
+        return;
+      }
+      next.skipped = (campaign.skipped || []).filter((id) => id !== c.id);
+      if (mode === "skip") next.skipped.push(c.id);
+      if (mode === "done") next.done = [...(campaign.done || []), c.id];
+      if (mode !== "revisit")
+        next.current = pending.find((p) => p.id !== c.id)?.id || "";
+      await save(rows);
+    } catch (e) {
+      err(e instanceof Error ? e.message : "Save failed");
+    } finally {
+      B(false);
+    }
+  }
   async function run(action: string, input = form) {
     const form = input,
       kind = input.kind;
@@ -284,7 +382,16 @@ export default function Workspace() {
             const c = contacts.find((c) => c.id === item.targets[0]);
             item.name = c?.name || "Unassigned";
             item.phone = c?.phone || "";
-          } else item.targets = eligible.map((c) => c.id);
+          } else {
+            item.targets = eligible.map((c) => c.id);
+            if (action === "start") item.current ??= "";
+            if (action === "start" && !item.targets.length)
+              throw Error("Contact එකක් තෝරන්න.");
+            item.done = item.done?.filter((id) => item.targets.includes(id));
+            item.skipped = item.skipped?.filter((id) =>
+              item.targets.includes(id),
+            );
+          }
         }
         if (action === "demo") {
           const c = contacts.find((c) => c.id === item.targets[0]);
@@ -300,6 +407,7 @@ export default function Workspace() {
           return;
         }
         await save([{ ...item }, ...rest]);
+        if (action === "start") launch(item.id);
         if (home && kind === "contacts") choose(item.id);
       }
       dlg.current?.close();
@@ -409,6 +517,15 @@ export default function Workspace() {
                 value={text}
                 onChange={(e) => write(e.target.value)}
               />
+              {text.trim() && (
+                <button
+                  className="light"
+                  disabled={busy}
+                  onClick={() => open("templates", { body: text })}
+                >
+                  Template එකක් ලෙස තබන්න
+                </button>
+              )}
               <details>
                 <summary>නම හෝ Template එකක් ඇතුළත් කරන්න</summary>
                 <button
@@ -673,32 +790,82 @@ export default function Workspace() {
                   shown.map((i) => {
                     const I = icons[pages.indexOf(i.kind)];
                     return (
-                      <button
-                        className="row"
-                        key={i.id}
-                        onClick={() => open(i.kind, i)}
-                      >
-                        <b>
-                          <I />
-                        </b>
-                        <div>
-                          <strong>{i.name}</strong>
-                          <p>
-                            {i.body || "+" + i.phone} {i.tags && " · " + i.tags}
-                          </p>
-                        </div>
-                        <small>
-                          {i.status ||
-                            (i.kind === "contacts"
-                              ? i.consent
-                                ? "Opted in"
-                                : "No consent"
-                              : "Template")}
-                          <br />
-                          {new Date(i.date).toLocaleString()}
-                        </small>
-                        <ChevronRight />
-                      </button>
+                      <div key={i.id}>
+                        <button
+                          className="row"
+                          key={i.id}
+                          onClick={() => open(i.kind, i)}
+                        >
+                          <b>
+                            <I />
+                          </b>
+                          <div>
+                            <strong>{i.name}</strong>
+                            <p>
+                              {i.body || "+" + i.phone}{" "}
+                              {i.tags && " · " + i.tags}
+                            </p>
+                          </div>
+                          <small>
+                            {i.kind === "campaigns" && i.current !== undefined
+                              ? "Progress"
+                              : i.status ||
+                                (i.kind === "contacts"
+                                  ? i.consent
+                                    ? "Opted in"
+                                    : "No consent"
+                                  : "Template")}
+                            <br />
+                            {new Date(i.date).toLocaleString()}
+                          </small>
+                          <ChevronRight />
+                        </button>
+                        {i.kind === "templates" && (
+                          <div className="actions">
+                            <button
+                              disabled={busy}
+                              className="light"
+                              onClick={() => open("messages", { body: i.body })}
+                            >
+                              Use for one
+                            </button>
+                            <button
+                              disabled={busy}
+                              onClick={() =>
+                                open("campaigns", {
+                                  name: i.name,
+                                  body: i.body,
+                                })
+                              }
+                            >
+                              Start campaign
+                            </button>
+                          </div>
+                        )}
+                        {i.kind === "campaigns" && (
+                          <div className="actions">
+                            <span>
+                              {
+                                i.targets.filter((id) => i.done?.includes(id))
+                                  .length
+                              }
+                              /{i.targets.length} done
+                            </span>
+                            <button
+                              disabled={busy}
+                              onClick={() =>
+                                i.targets.length
+                                  ? launch(i.id)
+                                  : open(i.kind, i)
+                              }
+                            >
+                              {i.current !== undefined
+                                ? "Resume"
+                                : "Start campaign"}
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     );
                   })
                 )}
@@ -709,6 +876,84 @@ export default function Workspace() {
         {syncError && <p role="alert">{syncError}</p>}
         {error && !dlg.current?.open && <p role="alert">{error}</p>}
       </main>
+      <dialog
+        ref={queue}
+        onCancel={(e) => {
+          if (busy) e.preventDefault();
+        }}
+        onClose={() => {
+          start("");
+          err("");
+        }}
+      >
+        <section>
+          <h2>{campaign?.name || "Campaign"}</h2>
+          <button
+            className="light"
+            disabled={busy}
+            onClick={() => queue.current?.close()}
+            aria-label="Close campaign"
+          >
+            <X />
+          </button>
+        </section>
+        {campaign ? (
+          <fieldset disabled={busy}>
+            <strong>
+              {done.length}/{audience.length} done · {skipped.length} skipped
+            </strong>
+            <progress value={done.length} max={audience.length || 1} />
+            {campaign.targets.length > audience.length && (
+              <small>එකඟතාව නැති අය ඉවත් කර ඇත.</small>
+            )}
+            {current ? (
+              <>
+                <div className="preview">
+                  <small>
+                    {current.name} · +{current.phone}
+                  </small>
+                  <div>{render(campaign.body, current.name)}</div>
+                </div>
+                <button onClick={() => advance("open")}>
+                  WhatsApp විවෘත කරන්න <ArrowUpRight />
+                </button>
+                <small>
+                  WhatsApp එකේ Send ඔබා නැවත මෙතැනට එන්න. Done ඔබේ සටහනක් පමණයි.
+                </small>
+                <button className="light" onClick={() => advance("done")}>
+                  Mark done &amp; Next
+                </button>
+                <button className="light" onClick={() => advance("skip")}>
+                  Skip
+                </button>
+              </>
+            ) : (
+              <p>{audience.length ? "තවත් අය ඉතිරි නැහැ." : "එකඟ වූ අය තෝරන්න."}</p>
+            )}
+            {skipped.map((c) => (
+              <button
+                className="light"
+                key={c.id}
+                onClick={() => advance("revisit", c)}
+              >
+                Revisit · {c.name}
+              </button>
+            ))}
+            <button
+              className="light"
+              onClick={() => {
+                queue.current?.close();
+                open("campaigns", campaign);
+              }}
+            >
+              Edit campaign
+            </button>
+          </fieldset>
+        ) : (
+          <p>Campaign එක නැහැ.</p>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </dialog>
       <dialog
         ref={dlg}
         onCancel={(e) => {
@@ -813,29 +1058,79 @@ export default function Workspace() {
                   </label>
                 )}
                 {kind === "campaigns" && (
-                  <div>
-                    Opted-in recipients ({eligible.length})
-                    {!contacts.some((c) => c.consent) && (
-                      <p>Add consenting contacts first.</p>
+                  <div className="audience">
+                    <strong>එකඟ වූ අය · තෝරා ඇත {eligible.length}</strong>
+                    {!opted.length ? (
+                      <p>Contacts වලින් මුලින්ම එකඟතාව සටහන් කරන්න.</p>
+                    ) : (
+                      <>
+                        <input
+                          placeholder="නම, අංකය හෝ tag"
+                          aria-label="Search contacts"
+                          value={search}
+                          onChange={(e) => find(e.target.value)}
+                        />
+                        <select
+                          aria-label="Filter tag"
+                          value={tag}
+                          onChange={(e) => filterTag(e.target.value)}
+                        >
+                          <option value="">All tags</option>
+                          {Array.from(new Set(opted.flatMap(tagsOf))).map(
+                            (t) => (
+                              <option key={t}>{t}</option>
+                            ),
+                          )}
+                        </select>
+                        <button
+                          className="light"
+                          type="button"
+                          disabled={!matches.length}
+                          onClick={() =>
+                            patch({
+                              targets: all
+                                ? form.targets.filter(
+                                    (id) => !matches.some((c) => c.id === id),
+                                  )
+                                : Array.from(
+                                    new Set([
+                                      ...form.targets,
+                                      ...matches.map((c) => c.id),
+                                    ]),
+                                  ),
+                            })
+                          }
+                        >
+                          {all ? "Clear filtered" : "Select all filtered"} (
+                          {matches.length})
+                        </button>
+                        <div className="choices">
+                          {matches.map((c) => (
+                            <label className="check" key={c.id}>
+                              <input
+                                type="checkbox"
+                                checked={form.targets.includes(c.id)}
+                                onChange={(e) =>
+                                  patch({
+                                    targets: e.target.checked
+                                      ? [...form.targets, c.id]
+                                      : form.targets.filter(
+                                          (id) => id !== c.id,
+                                        ),
+                                  })
+                                }
+                              />
+                              {c.name} +{c.phone}
+                            </label>
+                          ))}
+                        </div>
+                      </>
                     )}
-                    {contacts
-                      .filter((c) => c.consent)
-                      .map((c) => (
-                        <label className="check" key={c.id}>
-                          <input
-                            type="checkbox"
-                            checked={form.targets.includes(c.id)}
-                            onChange={(e) =>
-                              patch({
-                                targets: e.target.checked
-                                  ? [...form.targets, c.id]
-                                  : form.targets.filter((t) => t !== c.id),
-                              })
-                            }
-                          />
-                          {c.name} +{c.phone}
-                        </label>
-                      ))}
+                    {form.done?.length ? (
+                      <small>
+                        වෙනස් කළත් කලින් Done කළ අය නැවත ඇතුළත් වෙන්නේ නැහැ.
+                      </small>
+                    ) : null}
                   </div>
                 )}
                 {kind !== "templates" && group("templates").length > 0 && (
@@ -858,28 +1153,63 @@ export default function Workspace() {
                   පණිවිඩය
                   <textarea
                     required
-                    rows={5}
+                    ref={editor}
+                    rows={4}
                     maxLength={4096}
                     value={form.body}
                     onChange={(e) => patch({ body: e.target.value })}
                   />
                 </label>
+                {!locked && (
+                  <button
+                    className="light"
+                    type="button"
+                    disabled={form.body.length > 4088}
+                    onClick={() => {
+                      const el = editor.current!;
+                      const pos = el.selectionStart;
+                      patch({
+                        body:
+                          form.body.slice(0, pos) +
+                          "{{name}}" +
+                          form.body.slice(el.selectionEnd),
+                      });
+                      requestAnimationFrame(() => {
+                        el.focus();
+                        el.setSelectionRange(pos + 8, pos + 8);
+                      });
+                    }}
+                  >
+                    + නම ඇතුළත් කරන්න
+                  </button>
+                )}
+                {kind !== "messages" && samples.length > 0 && (
+                  <select
+                    aria-label="Preview contact"
+                    value={sample.id}
+                    onChange={(e) => show(e.target.value)}
+                  >
+                    {samples.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        Preview · {c.name} +{c.phone}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <div className="preview">
                   <small>
-                    Phone preview ·{" "}
-                    {selected[0]?.name || form.name || "WhatsApp"}
+                    Phone preview · {sample?.name || form.name || "WhatsApp"}
                   </small>
                   <div>
                     {locked
                       ? form.body
-                      : render(form.body, selected[0]?.name || "{{name}}") ||
+                      : render(form.body, sample?.name || "{{name}}") ||
                         "Type a message…"}
                   </div>
                 </div>
                 {!locked && (
                   <small>
-                    Use {"{{name}}"} for the recipient’s name. Test numbers
-                    only.
+                    Send ඔබන්නේ WhatsApp එකේදී. පරීක්ෂණ අංක පමණක් භාවිත කරන්න.
                   </small>
                 )}
                 {kind === "messages" && !locked && (
@@ -892,6 +1222,18 @@ export default function Workspace() {
                   </button>
                 )}
               </>
+            )}
+            {kind === "campaigns" && (
+              <button
+                type="button"
+                disabled={
+                  !eligible.length || !form.body.trim() || !form.name.trim()
+                }
+                onClick={() => run("start")}
+              >
+                Save &amp; {form.current !== undefined ? "Resume" : "Start"} (
+                {eligible.length})
+              </button>
             )}
           </fieldset>
           {error && <p role="alert">{error}</p>}
