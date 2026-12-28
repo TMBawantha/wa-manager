@@ -30,10 +30,16 @@ export default function Account({
       });
       if (r.ok) {
         form.reset();
-        const bc = new BroadcastChannel("wa-changes");
-        bc.postMessage("account");
-        bc.close();
-        location.reload();
+        document.body.style.visibility = "hidden";
+        try {
+          localStorage.setItem("wa-session-change", crypto.randomUUID());
+        } catch {}
+        if (typeof BroadcastChannel === "function") {
+          const bc = new BroadcastChannel("wa-changes");
+          bc.postMessage("account");
+          bc.close();
+        }
+        location.replace("/");
         return;
       }
       err(
@@ -55,13 +61,26 @@ export default function Account({
   }
   return (
     <>
-      <button
-        disabled={disabled}
-        className="accountBtn light"
-        onClick={() => ref.current?.showModal()}
-      >
-        {phone ? "•• " + phone.slice(-4) : "Login"}
-      </button>
+      <div className="authActions">
+        <button
+          disabled={disabled}
+          className="accountBtn light"
+          onClick={() => ref.current?.showModal()}
+        >
+          {phone ? "•• " + phone.slice(-4) : "Login"}
+        </button>
+        {!phone && (
+          <button
+            disabled={disabled}
+            onClick={() => {
+              mode(true);
+              ref.current?.showModal();
+            }}
+          >
+            Register
+          </button>
+        )}
+      </div>
       <dialog
         ref={ref}
         className="accountBox"
@@ -125,7 +144,7 @@ export default function Account({
             </>
           )}
           <p>
-            Guest දත්ත මේ browser එකේ වෙනම තියෙනවා. ගිණුම මාරු කිරීමට පෙර ලියමින් සිටින දේ
+            Guest Contacts ගිණුමට මාරු වෙන්නේ නැහැ. ගිණුම මාරු කිරීමට පෙර ලියමින් සිටින දේ
             Save කරන්න.
           </p>
           {error && <p role="alert">{error}</p>}

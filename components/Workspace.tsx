@@ -21,7 +21,7 @@ import {
   Cloud,
   ChevronRight,
 } from "lucide-react";
-import { blank, localKey, type Item } from "@/lib/store";
+import { blank, type Item } from "@/lib/store";
 import Papa from "papaparse";
 const normalize = (v: string) =>
   v.replace(/[\s()+-]/g, "").replace(/^0(\d{9})$/, "94$1");
@@ -89,19 +89,31 @@ export default function Workspace() {
     dlg = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     let live = true;
+    function resetSession() {
+      document.body.style.visibility = "hidden";
+      location.replace("/");
+    }
+    const changed = (e: StorageEvent) => {
+      if (e.key === "wa-session-change") resetSession();
+    };
+    const hide = () => {
+      document.body.style.visibility = "hidden";
+    };
+    window.addEventListener("storage", changed);
+    window.addEventListener("pagehide", hide);
     async function refresh() {
       const ticket = ++generation.current;
       try {
         const r = await fetch("/api/workspace", { headers, cache: "no-store" });
         if (r.status === 401) {
-          location.reload();
+          resetSession();
           return;
         }
         if (!r.ok) throw Error();
         const data = await r.json();
         if (!live || ticket !== generation.current) return;
         if (scope.current && scope.current !== data.scope) {
-          location.reload();
+          resetSession();
           return;
         }
         scope.current = data.scope;
@@ -123,25 +135,30 @@ export default function Workspace() {
         : null;
     channel.current = bc;
     if (bc)
-      bc.onmessage = (e) =>
-        e.data === "account" ? location.reload() : refresh();
+      bc.onmessage = (e) => (e.data === "account" ? resetSession() : refresh());
     const visible = () => {
       if (document.visibilityState === "visible") refresh();
     };
     const restore = (event: PageTransitionEvent) => {
-      if (event.persisted) refresh();
+      if (event.persisted) location.reload();
     };
     document.addEventListener("visibilitychange", visible);
     window.addEventListener("pageshow", restore);
     refresh();
     return () => {
       live = false;
+      window.removeEventListener("storage", changed);
+      window.removeEventListener("pagehide", hide);
       bc?.close();
       channel.current = null;
       document.removeEventListener("visibilitychange", visible);
       window.removeEventListener("pageshow", restore);
     };
   }, []);
+  useEffect(() => {
+    if (ready && !phone && !["dashboard", "contacts"].includes(page))
+      location.replace("/");
+  }, [ready, phone, page]);
   if (!pages.includes(page)) return null;
   const group = (k: string) => items.filter((i) => i.kind === k),
     contacts = group("contacts"),
@@ -205,25 +222,25 @@ export default function Workspace() {
       const seen = new Set(contacts.map((c) => c.phone)),
         added: Item[] = [];
       for (const row of result.data) {
-        if (row.birthday?.trim() && !validDay(row.birthday.trim()))
+        if (phone && row.birthday?.trim() && !validDay(row.birthday.trim()))
           throw Error("Birthday සඳහා MM-DD භාවිත කරන්න.");
-        const phone = normalize(row.phone),
+        const numberValue = normalize(row.phone),
           name = row.name.trim();
         if (
           !name ||
           name.length > 100 ||
-          !/^[1-9]\d{7,14}$/.test(phone) ||
-          seen.has(phone)
+          !/^[1-9]\d{7,14}$/.test(numberValue) ||
+          seen.has(numberValue)
         )
           continue;
-        seen.add(phone);
+        seen.add(numberValue);
         added.push({
           ...blank,
           kind: "contacts",
           id: crypto.randomUUID(),
           name,
-          phone,
-          birthday: row.birthday?.trim() || "",
+          phone: numberValue,
+          ...(phone ? { birthday: row.birthday?.trim() || "" } : {}),
           tags: row.tags?.trim() || "",
           date: Date.now(),
         });
@@ -399,10 +416,11 @@ export default function Workspace() {
           const body = render(item.body, c.name);
           const url =
             "https://wa.me/" + c.phone + "?text=" + encodeURIComponent(body);
-          await save([
-            { ...item, body, status: "Demo · link requested" },
-            ...rest,
-          ]);
+          if (phone)
+            await save([
+              { ...item, body, status: "Demo · link requested" },
+              ...rest,
+            ]);
           window.location.assign(url);
           return;
         }
@@ -430,6 +448,7 @@ export default function Workspace() {
   );
   const Icon = icons[idx],
     locked = !!form.status && form.status !== "Draft";
+  if (ready && !phone && idx > 1) return null;
   if (!ready) return <main>{syncError || error || "විස්තර ගනිමින්…"}</main>;
   return (
     <>
@@ -441,17 +460,19 @@ export default function Workspace() {
           WA Manager
         </strong>
         <Account phone={phone} disabled={busy} />
-        <Link
-          href="/settings"
-          className="mobile-settings"
-          aria-label="Settings"
-          aria-current={page === "settings" ? "page" : undefined}
-        >
-          <Settings />
-        </Link>
+        {phone && (
+          <Link
+            href="/settings"
+            className="mobile-settings"
+            aria-label="Settings"
+            aria-current={page === "settings" ? "page" : undefined}
+          >
+            <Settings />
+          </Link>
+        )}
       </header>
       <nav>
-        {pages.map((p, i) => {
+        {(phone ? pages : pages.slice(0, 2)).map((p, i) => {
           const I = icons[i];
           return (
             <Link
@@ -517,7 +538,7 @@ export default function Workspace() {
                 value={text}
                 onChange={(e) => write(e.target.value)}
               />
-              {text.trim() && (
+              {phone && text.trim() && (
                 <button
                   className="light"
                   disabled={busy}
@@ -526,25 +547,29 @@ export default function Workspace() {
                   Template එකක් ලෙස තබන්න
                 </button>
               )}
-              <details>
-                <summary>නම හෝ Template එකක් ඇතුළත් කරන්න</summary>
-                <button
-                  className="light"
-                  onClick={() => write((v) => (v + " {{name}}").slice(0, 4096))}
-                >
-                  ලබන්නාගේ නම එකතු කරන්න
-                </button>
-                {group("templates").map((t) => (
+              {phone && (
+                <details>
+                  <summary>නම හෝ Template එකක් ඇතුළත් කරන්න</summary>
                   <button
                     className="light"
-                    key={t.id}
-                    onClick={() => write((v) => (v + t.body).slice(0, 4096))}
+                    onClick={() =>
+                      write((v) => (v + " {{name}}").slice(0, 4096))
+                    }
                   >
-                    {t.name}
+                    ලබන්නාගේ නම එකතු කරන්න
                   </button>
-                ))}
-                <Link href="/templates">Templates හදන්න →</Link>
-              </details>
+                  {group("templates").map((t) => (
+                    <button
+                      className="light"
+                      key={t.id}
+                      onClick={() => write((v) => (v + t.body).slice(0, 4096))}
+                    >
+                      {t.name}
+                    </button>
+                  ))}
+                  <Link href="/templates">Templates හදන්න →</Link>
+                </details>
+              )}
               {person && text.includes("{{name}}") && (
                 <div className="sample">{render(text, person.name)}</div>
               )}
@@ -568,7 +593,7 @@ export default function Workspace() {
             </article>
             <div className="extras">
               <Link href="/contacts">Contacts සහ CSV</Link>
-              <Link href="/messages">පණිවිඩ ඉතිහාසය →</Link>
+              {phone && <Link href="/messages">පණිවිඩ ඉතිහාසය →</Link>}
             </div>
           </div>
         ) : (
@@ -643,29 +668,6 @@ export default function Workspace() {
                 >
                   Export data
                 </button>
-                {!items.length && (
-                  <button
-                    onClick={async () => {
-                      try {
-                        const old = JSON.parse(
-                          localStorage.getItem(localKey) || "{}",
-                        );
-                        if (!old.items?.length)
-                          throw Error("No local records.");
-                        if (
-                          confirm(
-                            "Upload old browser records to Neon? Only use test data.",
-                          )
-                        )
-                          await save(old.items);
-                      } catch (e) {
-                        err((e as Error).message);
-                      }
-                    }}
-                  >
-                    Import previous browser data
-                  </button>
-                )}
                 <h2>Demo mode</h2>
                 <p>
                   පණිවිඩය යවන්න WhatsApp එකේ Send ඔබන්න. History එකේ සටහන් වන්නේ link
@@ -714,8 +716,8 @@ export default function Workspace() {
                     <h2>CSV එකෙන් Contacts එකතු කරන්න</h2>
                     <p>
                       පළමු පේළියේ <code>name</code> සහ <code>phone</code> අවශ්‍යයි.{" "}
-                      <code>tags</code>, <code>birthday</code> (MM-DD) කැමති නම්
-                      එක් කරන්න.
+                      <code>tags</code>
+                      {phone && ", birthday (MM-DD)"} කැමති නම් එක් කරන්න.
                     </p>
                     <div className="fileActions">
                       <input
@@ -744,7 +746,11 @@ export default function Workspace() {
                       </button>
                       <a
                         download="contacts.csv"
-                        href="data:text/csv;charset=utf-8,%EF%BB%BFname%2Cphone%2Ctags%2Cbirthday%0D%0A"
+                        href={
+                          "data:text/csv;charset=utf-8,%EF%BB%BFname%2Cphone%2Ctags" +
+                          (phone ? "%2Cbirthday" : "") +
+                          "%0D%0A"
+                        }
                       >
                         <Download /> හිස් CSV ආකෘතිය
                       </a>
@@ -1009,18 +1015,20 @@ export default function Workspace() {
                     }
                   />
                 </label>
-                <label>
-                  උපන්දිනය · MM-DD (අවශ්‍ය නම්)
-                  <input
-                    aria-label="Birthday"
-                    placeholder="08-25"
-                    maxLength={5}
-                    value={form.birthday || ""}
-                    onChange={(e) =>
-                      patch({ birthday: e.target.value, wished: "" })
-                    }
-                  />
-                </label>
+                {phone && (
+                  <label>
+                    උපන්දිනය · MM-DD (අවශ්‍ය නම්)
+                    <input
+                      aria-label="Birthday"
+                      placeholder="08-25"
+                      maxLength={5}
+                      value={form.birthday || ""}
+                      onChange={(e) =>
+                        patch({ birthday: e.target.value, wished: "" })
+                      }
+                    />
+                  </label>
+                )}
                 <label>
                   Tags (අවශ්‍ය නම්)
                   <input

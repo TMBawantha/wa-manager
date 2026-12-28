@@ -1016,3 +1016,24 @@ dialog select {
   width: 100%;
   min-width: 0;
 }
+.authActions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.authActions button {
+  padding: 8px 11px;
+  min-height: 44px;
+  font-size: 14px;
+}
+@media (max-width: 380px) {
+  header strong b {
+    display: none;
+  }
+  header strong {
+    font-size: 15px;
+  }
+  .authActions button {
+    padding-inline: 8px;
+  }
+}

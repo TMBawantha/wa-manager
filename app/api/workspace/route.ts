@@ -1,6 +1,18 @@
 import { neon } from "@neondatabase/serverless";
 import { randomBytes, createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { blank, type Item } from "@/lib/store";
+const guestContact = ({ id, name, phone, tags, date, consent }: Item) => ({
+  ...blank,
+  kind: "contacts",
+  id,
+  name,
+  phone,
+  tags,
+  date,
+  consent,
+});
+const fields = new Set([...Object.keys(blank), "tags"]);
 const key = "__Host-wa";
 const reply = (data: object, status = 200) =>
   NextResponse.json(data, {
@@ -61,7 +73,15 @@ async function route(req: NextRequest) {
   if (req.method === "GET") {
     const [data] =
       await sql`select rev,items from wa_spaces where visitor=${visitor}`;
-    return reply({ ...(data || { items: [], rev: -1 }), scope, phone });
+    const rows: Item[] = data?.items ?? [];
+    return reply({
+      items: phone
+        ? rows
+        : rows.filter((i) => i.kind === "contacts").map(guestContact),
+      rev: data?.rev ?? -1,
+      scope,
+      phone,
+    });
   }
   if (req.headers.get("x-scope") !== scope) return reply({}, 409);
   const raw = await req.text();
@@ -89,7 +109,41 @@ async function route(req: NextRequest) {
     )
   )
     return reply({}, 400);
-  const json = JSON.stringify(items);
+  let records: Item[] = items;
+  if (!phone) {
+    if (
+      records.some(
+        (i) =>
+          i.kind !== "contacts" ||
+          i.targets.length ||
+          i.body ||
+          i.status ||
+          Object.keys(i).some((k) => !fields.has(k)),
+      )
+    )
+      return reply({}, 403);
+    const [prior] =
+      await sql`select rev,items from wa_spaces where visitor=${visitor}`;
+    if ((prior?.rev ?? -1) !== rev) return reply({}, 409);
+    const old: Item[] = prior?.items ?? [];
+    const restricted = old.filter((i) => i.kind !== "contacts");
+    const ids = new Set(restricted.map((i) => i.id));
+    const contacts = new Map(
+      old.filter((i) => i.kind === "contacts").map((i) => [i.id, i]),
+    );
+    for (const i of records) {
+      if (!i.id || ids.has(i.id)) return reply({}, 400);
+      ids.add(i.id);
+    }
+    // Preserve legacy guest records, but never serialize them to the browser.
+    records = [
+      ...records.map((i) => ({ ...contacts.get(i.id), ...guestContact(i) })),
+      ...restricted,
+    ];
+  }
+  const json = JSON.stringify(records);
+  if (Buffer.byteLength(json) > 1000000 || records.length > 3000)
+    return reply({}, 413);
   const [row] =
     rev === -1
       ? await sql`insert into wa_spaces(visitor,rev,items) values(${visitor},0,${json}::jsonb) on conflict do nothing returning rev`
