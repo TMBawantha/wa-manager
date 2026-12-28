@@ -18,7 +18,13 @@ import {
   ChevronRight,
   Send,
 } from "lucide-react";
-import { db, blank, localKey, type Item } from "@/lib/store";
+import { blank, localKey, type Item } from "@/lib/store";
+import Papa from "papaparse";
+const normalize = (v: string) =>
+  v.replace(/[\s()+-]/g, "").replace(/^0(\d{9})$/, "94$1");
+const render = (body: string, name: string) =>
+  body.replaceAll("{{name}}", () => name);
+const headers = { "X-WA": "workspace", "Content-Type": "application/json" };
 const pages = [
     "dashboard",
     "contacts",
@@ -45,8 +51,9 @@ const details = [
 export default function Workspace({ page }: { page: string }) {
   const [items, set] = useState<Item[]>([]),
     [ready, readySet] = useState(false),
-    [user, U] = useState(""),
-    [email, E] = useState(""),
+    [test, T] = useState(false),
+    [filter, H] = useState("All"),
+    [notice, N] = useState(""),
     [error, err] = useState(""),
     [query, Q] = useState(""),
     [form, F] = useState(blank),
@@ -56,59 +63,21 @@ export default function Workspace({ page }: { page: string }) {
     dlg = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     let live = true;
-    async function start() {
-      if (!db) {
-        const raw = localStorage.getItem(localKey);
-        if (raw) {
-          const data = JSON.parse(raw);
+    fetch("/api/workspace", { headers, cache: "no-store" })
+      .then(async (r) => {
+        if (!r.ok) throw Error();
+        const data = await r.json();
+        if (live) {
           rev.current = data.rev;
           set(data.items);
+          readySet(true);
         }
-        readySet(true);
-        return;
-      }
-      const { data, error } = await db.auth.getSession();
-      if (error) throw error;
-      if (!live) return;
-      if (!data.session) {
-        U("");
-        set([]);
-        readySet(true);
-        return;
-      }
-      const u = data.session.user;
-      const result = await db
-        .from("wa_workspaces")
-        .select("records,revision")
-        .eq("owner", u.id)
-        .maybeSingle();
-      if (result.error) throw result.error;
-      if (!live) return;
-      U(u.id);
-      E(u.email || "");
-      if (result.data) {
-        set(result.data.records);
-        rev.current = result.data.revision;
-      }
-      readySet(true);
-    }
-    start().catch(() =>
-      err(
-        "Cannot load this workspace. Check storage or connection and refresh.",
-      ),
-    );
-    const sub = db?.auth.onAuthStateChange((event, s) => {
-      if (
-        event === "SIGNED_OUT" ||
-        (event === "SIGNED_IN" && s && user && s.user.id !== user)
-      )
-        location.reload();
-    });
+      })
+      .catch(() => live && err("Could not load Neon. Reload to try again."));
     return () => {
       live = false;
-      sub?.data.subscription.unsubscribe();
     };
-  }, [user]);
+  }, []);
   const group = (k: string) => items.filter((i) => i.kind === k),
     contacts = group("contacts"),
     messages = group("messages"),
@@ -117,6 +86,7 @@ export default function Workspace({ page }: { page: string }) {
     kind = form.kind;
   function open(k: string, data: Partial<Item> = {}) {
     err("");
+    T(false);
     P("");
     F({ ...blank, kind: k, ...data });
     dlg.current?.showModal();
@@ -125,35 +95,79 @@ export default function Workspace({ page }: { page: string }) {
     F({ ...form, ...v });
   }
   async function save(next: Item[]) {
-    const revision = rev.current + 1;
-    if (db) {
-      const table = db.from("wa_workspaces"),
-        row = { owner: user, records: next, revision };
-      const result = await (
-        revision === 0
-          ? table.insert(row)
-          : table.update(row).eq("owner", user).eq("revision", rev.current)
-      )
-        .select("revision")
-        .single();
-      if (result.error)
-        throw Error(
-          "Save failed. Refresh to check for changes from another session.",
-        );
-    } else {
-      if (
-        (JSON.parse(localStorage.getItem(localKey) || "{}").rev ?? -1) !==
-        rev.current
-      )
-        throw Error("Workspace changed. Refresh before saving.");
-      localStorage.setItem(
-        localKey,
-        JSON.stringify({ items: next, rev: revision }),
+    const r = await fetch("/api/workspace", {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({ items: next, rev: rev.current }),
+    });
+    if (!r.ok)
+      throw Error(
+        r.status === 409
+          ? "Workspace changed. Reload before saving."
+          : r.status === 413
+            ? "Workspace too large. Export and reduce records."
+            : "Save failed. Check cookies and reload.",
       );
-    }
-    rev.current = revision;
+    rev.current = (await r.json()).rev;
     set(next);
   }
+  async function csv(file: File) {
+    B(true);
+    err("");
+    N("");
+    try {
+      if (file.size > 1000000) throw Error("Use a CSV below 1 MB.");
+      const result = Papa.parse<Record<string, string>>(await file.text(), {
+        header: true,
+        delimiter: ",",
+        skipEmptyLines: "greedy",
+        transformHeader: (h) => h.trim().toLowerCase(),
+      });
+      if (
+        result.errors.length ||
+        !result.meta.fields?.includes("phone") ||
+        !result.meta.fields.includes("name")
+      )
+        throw Error(
+          "Use CSV headers name,phone,tags and quote fields containing commas.",
+        );
+      const seen = new Set(contacts.map((c) => c.phone)),
+        added: Item[] = [];
+      for (const row of result.data) {
+        const phone = normalize(row.phone),
+          name = row.name.trim();
+        if (
+          !name ||
+          name.length > 100 ||
+          !/^[1-9]\d{7,14}$/.test(phone) ||
+          seen.has(phone)
+        )
+          continue;
+        seen.add(phone);
+        added.push({
+          ...blank,
+          kind: "contacts",
+          id: crypto.randomUUID(),
+          name,
+          phone,
+          tags: row.tags?.trim() || "",
+          date: Date.now(),
+        });
+      }
+      if (added.length) await save([...added, ...items]);
+      N(
+        added.length +
+          " imported · " +
+          (result.data.length - added.length) +
+          " invalid or duplicate",
+      );
+    } catch (e) {
+      err((e as Error).message);
+    } finally {
+      B(false);
+    }
+  }
+  const selected = contacts.filter((c) => form.targets.includes(c.id));
   const eligible = contacts.filter(
     (c) => c.consent && form.targets.includes(c.id),
   );
@@ -178,7 +192,7 @@ export default function Workspace({ page }: { page: string }) {
           date: Date.now(),
           name: form.name.trim(),
           body: form.body.trim(),
-          phone: form.phone.replace(/[\s()+-]/g, ""),
+          phone: normalize(form.phone),
           status: "",
         };
         if (kind !== "messages" && !item.name) throw Error("Add a name.");
@@ -197,55 +211,78 @@ export default function Workspace({ page }: { page: string }) {
             item.phone = c?.phone || "";
           } else item.targets = eligible.map((c) => c.id);
         }
+        if (action === "demo") {
+          const c = selected[0];
+          if (!c) throw Error("Choose a contact first.");
+          const body = render(item.body, c.name);
+          const url =
+            "https://wa.me/" + c.phone + "?text=" + encodeURIComponent(body);
+          await save([
+            { ...item, body, status: "Demo · link requested" },
+            ...rest,
+          ]);
+          window.location.assign(url);
+          return;
+        }
         if (action === "send") {
-          if (!password || !eligible.length)
-            throw Error("Select opted-in contacts and enter the API password.");
           if (
+            !password ||
+            !eligible.length ||
             !confirm(
-              "Send now to " +
-                eligible.length +
-                " recipient(s)? WhatsApp charges may apply.",
+              "Send " +
+                (test ? "hello_world" : "this message") +
+                " via Meta to " +
+                eligible.map((c) => "+" + c.phone).join(", ") +
+                "? Charges may apply.",
             )
           )
             return;
-          let accepted = 0;
-          item.status = "Attempted • check Meta";
-          await save([{ ...item }, ...rest]);
-          for (const c of eligible) {
+          let log = eligible.map((c) => ({
+            ...item,
+            id: crypto.randomUUID(),
+            kind: "messages",
+            name: c.name,
+            phone: c.phone,
+            targets: [c.id],
+            body: test ? "hello_world (en_US)" : render(item.body, c.name),
+            status: "Not attempted",
+          }));
+          const remaining =
+            kind === "campaigns"
+              ? [{ ...item, status: "Campaign · see Messages" }, ...rest]
+              : rest;
+          await save([...log, ...remaining]);
+          for (const entry of log) {
+            entry.status = "Attempted · check Meta";
+            entry.date = Date.now();
+            await save([...log, ...remaining]);
             try {
-              const res = await fetch("/api/send", {
+              const r = await fetch("/api/send", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers,
                 body: JSON.stringify({
-                  to: c.phone,
-                  body: item.body,
+                  to: entry.phone,
+                  body: entry.body,
                   password,
+                  test,
                 }),
               });
-              if (!res.ok) {
-                item.status =
-                  accepted +
-                  " accepted • " +
-                  ((await res.json()).error || "Stopped");
-                break;
-              }
-              accepted++;
+              entry.status = r.ok
+                ? "Accepted by Meta"
+                : (await r.json()).error || "Failed";
             } catch {
-              item.status = accepted + " accepted • check Meta";
-              break;
+              entry.status = "Unknown · check Meta";
             }
+            await save([...log, ...remaining]);
+            if (entry.status !== "Accepted by Meta") break;
           }
-          if (accepted === eligible.length)
-            item.status = "Accepted • " + accepted;
-          if (
-            !accepted &&
-            item.status.startsWith("0 accepted • API setup incomplete")
-          ) {
-            await save(items);
-            throw Error("WhatsApp API setup incomplete. Save a draft instead.");
-          }
-        }
-        await save([{ ...item }, ...rest]);
+          N(
+            log.filter((e) => e.status === "Accepted by Meta").length +
+              " accepted · " +
+              (log.find((e) => e.status !== "Accepted by Meta")?.status ||
+                "See Messages"),
+          );
+        } else await save([{ ...item }, ...rest]);
       }
       dlg.current?.close();
       P("");
@@ -256,44 +293,19 @@ export default function Workspace({ page }: { page: string }) {
       B(false);
     }
   }
-  const shown = (home ? items.slice(0, 6) : group(page)).filter((i) =>
-    [i.name, i.phone, i.body]
-      .join(" ")
-      .toLowerCase()
-      .includes(query.toLowerCase()),
+  const shown = (home ? items.slice(0, 6) : group(page)).filter(
+    (i) =>
+      (page !== "messages" ||
+        filter === "All" ||
+        (filter === "History" ? i.status !== "Draft" : i.status === "Draft")) &&
+      [i.name, i.phone, i.body, i.tags, i.status]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.toLowerCase()),
   );
   const Icon = icons[idx],
     locked = !!form.status && form.status !== "Draft";
   if (!ready) return <main>{error || "Loading workspace…"}</main>;
-  if (db && !user)
-    return (
-      <main>
-        <h1>WA Manager</h1>
-        <form
-          className="panel"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const r = await db!.auth.signInWithOtp({
-              email,
-              options: { emailRedirectTo: location.origin },
-            });
-            err(r.error?.message || "Check your email for the sign-in link.");
-          }}
-        >
-          <label>
-            Email
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => E(e.target.value)}
-            />
-          </label>
-          <button>Email sign-in link</button>
-          {error}
-        </form>
-      </main>
-    );
   return (
     <>
       <header>
@@ -304,8 +316,7 @@ export default function Workspace({ page }: { page: string }) {
           WA Manager
         </strong>
         <small>
-          {user ? <Cloud /> : <Monitor />}
-          {user ? "Cloud" : "Local only"}
+          <Cloud /> Neon{" "}
         </small>
       </header>
       <nav>
@@ -357,9 +368,9 @@ export default function Workspace({ page }: { page: string }) {
           <article className="panel">
             <h2>Workspace storage</h2>
             <p>
-              {user
-                ? "Supabase · " + email
-                : "This browser only. Clearing site data removes your records. Supabase is not connected."}
+              Private Neon workspace for this browser. Clearing cookies loses
+              access. Export first. Use only fictional or consenting test
+              numbers.
             </p>
             <button
               className="light"
@@ -377,15 +388,34 @@ export default function Workspace({ page }: { page: string }) {
             >
               Export data
             </button>
-            {user && (
-              <button onClick={() => db?.auth.signOut()}>Sign out</button>
+            {!items.length && (
+              <button
+                onClick={async () => {
+                  try {
+                    const old = JSON.parse(
+                      localStorage.getItem(localKey) || "{}",
+                    );
+                    if (!old.items?.length) throw Error("No local records.");
+                    if (
+                      confirm(
+                        "Upload old browser records to Neon? Only use test data.",
+                      )
+                    )
+                      await save(old.items);
+                  } catch (e) {
+                    err((e as Error).message);
+                  }
+                }}
+              >
+                Import previous browser data
+              </button>
             )}
             <h2>WhatsApp Cloud API</h2>
             <p>
-              Sending requires server credentials and your API password. Drafts
-              work offline after the page loads. Use free-form messages only
-              within an active customer service window. Templates here are saved
-              text, not Meta-approved templates.
+              Sending requires server credentials and your API password. Saving
+              needs internet. Use free-form messages only within an active
+              customer service window. Templates here are saved text, not
+              Meta-approved templates.
             </p>
           </article>
         ) : (
@@ -404,6 +434,38 @@ export default function Workspace({ page }: { page: string }) {
                 </label>
               )}
             </div>
+            {page === "contacts" && (
+              <details>
+                <summary>Import CSV</summary>
+                <p>
+                  name,phone,tags · Use only test numbers. Imported contacts
+                  start without consent.
+                </p>
+                <input
+                  aria-label="Import CSV"
+                  type="file"
+                  accept=".csv"
+                  disabled={busy}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) csv(f);
+                    e.target.value = "";
+                  }}
+                />
+              </details>
+            )}
+            {page === "messages" && (
+              <select
+                aria-label="Filter messages"
+                value={filter}
+                onChange={(e) => H(e.target.value)}
+              >
+                <option>All</option>
+                <option>Drafts</option>
+                <option>History</option>
+              </select>
+            )}
+            {notice && <p role="status">{notice}</p>}
             {!shown.length ? (
               <div className="empty">
                 <b>
@@ -446,7 +508,9 @@ export default function Workspace({ page }: { page: string }) {
                     </b>
                     <div>
                       <strong>{i.name}</strong>
-                      <p>{i.body || "+" + i.phone}</p>
+                      <p>
+                        {i.body || "+" + i.phone} {i.tags && " · " + i.tags}
+                      </p>
                     </div>
                     <small>
                       {i.status ||
@@ -456,7 +520,7 @@ export default function Workspace({ page }: { page: string }) {
                             : "No consent"
                           : "Template")}
                       <br />
-                      {new Date(i.date).toLocaleDateString()}
+                      {new Date(i.date).toLocaleString()}
                     </small>
                     <ChevronRight />
                   </button>
@@ -521,6 +585,15 @@ export default function Workspace({ page }: { page: string }) {
                     onChange={(e) =>
                       patch({ phone: e.target.value, consent: false })
                     }
+                  />
+                </label>
+                <label>
+                  Tags
+                  <input
+                    placeholder="Retail, Colombo"
+                    maxLength={180}
+                    value={form.tags || ""}
+                    onChange={(e) => patch({ tags: e.target.value })}
                   />
                 </label>
                 <label className="check">
@@ -602,9 +675,49 @@ export default function Workspace({ page }: { page: string }) {
                     onChange={(e) => patch({ body: e.target.value })}
                   />
                 </label>
+                <div className="preview">
+                  <small>
+                    Phone preview ·{" "}
+                    {selected[0]?.name || form.name || "WhatsApp"}
+                  </small>
+                  <div>
+                    {locked
+                      ? form.body
+                      : render(form.body, selected[0]?.name || "{{name}}") ||
+                        "Type a message…"}
+                  </div>
+                </div>
+                {!locked && (
+                  <small>
+                    Use {"{{name}}"} for the recipient’s name. Test numbers
+                    only.
+                  </small>
+                )}
+                {kind === "messages" && !locked && (
+                  <button
+                    type="button"
+                    disabled={!selected.length || !form.body.trim()}
+                    onClick={() => run("demo")}
+                  >
+                    Open WhatsApp · Demo
+                  </button>
+                )}
+                {kind !== "templates" && !locked && (
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={test}
+                      onChange={(e) => {
+                        T(e.target.checked);
+                        if (e.target.checked) patch({ body: "hello_world" });
+                      }}
+                    />
+                    API test · send Meta’s hello_world instead of text
+                  </label>
+                )}
                 {kind !== "templates" && !locked && (
                   <label>
-                    API password · only for sending
+                    API password · opted-in contacts only
                     <input
                       type="password"
                       autoComplete="off"

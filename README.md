@@ -1,10 +1,6 @@
 # WA Manager
+Next.js, TypeScript, Geist and Neon. Run npm ci and npm run dev with a local HTTPS proxy or use a Vercel production deployment. Run schema.sql once in a new Neon database. Set DATABASE_URL in server environment variables. The old static demo and Supabase schema are unused.
 
-Run npm ci and npm run dev. Deploy on Vercel with the Next.js preset.
-The default workspace starts empty. Records stay in this browser, separate from legacy demo storage. Export JSON from Settings before switching storage modes. No automatic migration.
+A private HttpOnly cookie identifies a browser profile for one year. Clearing cookies loses access. Export before switching browsers. Use fictitious data or consenting test numbers only. CSV headers: name,phone,tags. Quote fields containing commas. Imported contacts start without consent. Use {{name}} in messages. Demo links only open WhatsApp. History records requests and API acceptance, not delivery.
 
-## Supabase
-Run supabase/schema.sql once in a new Supabase project. Enable email magic links and allow the production origin in Auth redirect URLs. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY (publishable client key only) together in Vercel and redeploy. Each account owns one private workspace, with revision checks on writes. Never use a service role key.
-
-## WhatsApp
-Set WA_TOKEN, WA_PHONE_ID and a private API_PASSWORD of at least 16 characters on the server. Optionally override WA_VERSION (default v23.0). Redeploy. Only share the password with trusted operators. Use consenting recipients inside a valid service window. Campaigns send sequentially while the page stays open and stop on first error. Check Meta before retrying. Acceptance is not delivery. Saved snippets are not registered WhatsApp templates.
+Optional server variables: WA_TOKEN, WA_PHONE_ID (Meta test sender ID), API_PASSWORD (at least 16 characters), WA_VERSION. Use an approved test recipient. For a first API test select the hello_world template. Never commit credentials.
