@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { FileUp, Download, ChevronDown } from "lucide-react";
+import Account from "./Account";
 import Link from "next/link";
 import {
   LayoutDashboard,
@@ -75,6 +76,8 @@ export default function Workspace() {
     [query, Q] = useState(""),
     [form, F] = useState(blank),
     [busy, B] = useState(false);
+  const scope = useRef(""),
+    [phone, user] = useState("");
   const rev = useRef(-1),
     dlg = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -83,9 +86,19 @@ export default function Workspace() {
       const ticket = ++generation.current;
       try {
         const r = await fetch("/api/workspace", { headers, cache: "no-store" });
+        if (r.status === 401) {
+          location.reload();
+          return;
+        }
         if (!r.ok) throw Error();
         const data = await r.json();
         if (!live || ticket !== generation.current) return;
+        if (scope.current && scope.current !== data.scope) {
+          location.reload();
+          return;
+        }
+        scope.current = data.scope;
+        user(data.phone || "");
         if (rev.current !== data.rev) {
           rev.current = data.rev;
           set(data.items);
@@ -102,7 +115,9 @@ export default function Workspace() {
         ? new BroadcastChannel("wa-changes")
         : null;
     channel.current = bc;
-    if (bc) bc.onmessage = refresh;
+    if (bc)
+      bc.onmessage = (e) =>
+        e.data === "account" ? location.reload() : refresh();
     const visible = () => {
       if (document.visibilityState === "visible") refresh();
     };
@@ -139,7 +154,7 @@ export default function Workspace() {
   async function save(next: Item[]) {
     const r = await fetch("/api/workspace", {
       method: "PUT",
-      headers,
+      headers: { ...headers, "X-Scope": scope.current },
       body: JSON.stringify({ items: next, rev: rev.current }),
     });
     if (!r.ok)
@@ -311,7 +326,7 @@ export default function Workspace() {
           </b>
           WA Manager
         </strong>
-        <small>Demo</small>
+        <Account phone={phone} disabled={busy} />
         <Link
           href="/settings"
           className="mobile-settings"
@@ -453,8 +468,9 @@ export default function Workspace() {
                 </div>
                 <h2>Workspace storage</h2>
                 <p>
-                  මේ browser එකට අදාළ දත්ත Neon එකේ තබනවා. Cookies ඉවත් කිරීමට කලින්
-                  දත්ත බාගන්න.{" "}
+                  {phone
+                    ? "ගිණුමේ දත්ත ඕනෑම device එකකින් Login කර බලන්න පුළුවන්."
+                    : "Guest දත්ත මේ browser එකට අදාළයි. Cookies මැකීමට පෙර දත්ත බාගන්න."}
                 </p>
                 <button
                   className="light"

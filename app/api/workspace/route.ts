@@ -15,10 +15,37 @@ async function route(req: NextRequest) {
       req.headers.get("origin") !== "https://" + req.headers.get("host"))
   )
     return reply({}, 403);
-  if (!token || !/^[a-f0-9]{64}$/.test(token)) {
+  const account = req.cookies.get("__Host-wa-account")?.value;
+  const sql = neon(process.env.DATABASE_URL!);
+  let phone = "",
+    space = "";
+  if (account) {
+    const [user] =
+      await sql`select phone,space from wa_sessions join wa_users using(phone) where id=${createHash("sha256").update(account).digest("hex")} and expires>now()`;
+    if (!user) {
+      const res = reply({}, 401);
+      res.cookies.set("__Host-wa-account", "", {
+        secure: true,
+        httpOnly: true,
+        path: "/",
+        maxAge: 0,
+      });
+      return res;
+    }
+    phone = user.phone;
+    space = user.space;
+  }
+  if (!space && (!token || !/^[a-f0-9]{64}$/.test(token))) {
     if (req.method !== "GET") return reply({}, 401);
-    const response = reply({ items: [], rev: -1 });
-    response.cookies.set(key, randomBytes(32).toString("hex"), {
+    const fresh = randomBytes(32).toString("hex");
+    const response = reply({
+      items: [],
+      rev: -1,
+      scope: createHash("sha256")
+        .update("scope" + fresh)
+        .digest("hex"),
+    });
+    response.cookies.set(key, fresh, {
       httpOnly: true,
       secure: true,
       sameSite: "lax",
@@ -27,13 +54,16 @@ async function route(req: NextRequest) {
     });
     return response;
   }
-  const visitor = createHash("sha256").update(token).digest("hex");
-  const sql = neon(process.env.DATABASE_URL!);
+  const visitor = space || createHash("sha256").update(token!).digest("hex");
+  const scope = createHash("sha256")
+    .update("scope" + (account || token))
+    .digest("hex");
   if (req.method === "GET") {
     const [data] =
       await sql`select rev,items from wa_spaces where visitor=${visitor}`;
-    return reply(data || { items: [], rev: -1 });
+    return reply({ ...(data || { items: [], rev: -1 }), scope, phone });
   }
+  if (req.headers.get("x-scope") !== scope) return reply({}, 409);
   const raw = await req.text();
   if (Buffer.byteLength(raw) > 1000000) return reply({}, 413);
   const { items, rev } = JSON.parse(raw) || {};

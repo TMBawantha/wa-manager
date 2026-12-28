@@ -742,3 +742,32 @@ dialog .check {
 .mobile-settings {
   display: none;
 }
+.accountBtn.light {
+  margin-left: auto;
+  min-height: 42px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.accountBox form {
+  display: grid;
+  gap: 16px;
+}
+.accountBox section {
+  margin: 0;
+}
+.accountBox section button {
+  font-size: 20px;
+  width: 44px;
+}
+.accountBox p {
+  margin: 0;
+  line-height: 1.75;
+  font-size: 13px;
+}
+@media (max-width: 370px) {
+  header {
+    padding: 0 10px;
+    gap: 6px;
+    font-size: 15px;
+  }
+}
