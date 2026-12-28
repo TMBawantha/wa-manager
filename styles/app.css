@@ -386,7 +386,7 @@ footer {
 .preview div {
   white-space: pre-wrap;
   margin: 14px 0 0 auto;
-  background: #d2f9bd;
+  background: #e1eee2;
   color: #183520;
   border-radius: 12px 2px 12px 12px;
   padding: 12px;
@@ -440,7 +440,7 @@ fieldset > * {
   border: 0;
   border-radius: 50%;
   background: #def6eb;
-  color: #086445;
+  color: #385e4a;
   width: 30px;
   height: 30px;
 }
@@ -469,7 +469,7 @@ dialog button {
 }
 .compose .go,
 .compose .add {
-  background: #00736e;
+  background: #426854;
   color: white;
   font-size: 16px;
   min-height: 54px;
@@ -490,7 +490,7 @@ dialog button {
   flex-wrap: wrap;
 }
 .compose a {
-  color: #086445;
+  color: #385e4a;
   padding: 10px 0;
 }
 .compose a:hover {
@@ -542,9 +542,9 @@ dialog section button {
 }
 
 :root {
-  --accent: #00736e;
-  --mint: #d5f6ed;
-  --ink: #102940;
+  --accent: #426854;
+  --mint: #e7efe8;
+  --ink: #272d29;
 }
 body {
   color: var(--ink);
@@ -555,14 +555,14 @@ button:not(.light, .danger, .row) {
   background: var(--accent);
 }
 button:not(.light, .danger, .row):hover {
-  background: #075b40;
+  background: #345341;
 }
 nav a[aria-current],
 header small,
 .empty b,
 .row b {
   background: var(--mint);
-  color: #076340;
+  color: #355945;
   border-color: transparent;
 }
 nav a {
@@ -652,7 +652,7 @@ dialog .check {
   font-size: 13px;
 }
 #csvPanel code {
-  color: #086445;
+  color: #385e4a;
   font-weight: 600;
 }
 .fileActions,
@@ -667,7 +667,7 @@ dialog .check {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #086445;
+  color: #385e4a;
   font-weight: 500;
   padding: 10px 6px;
 }
@@ -681,7 +681,7 @@ dialog .check {
   overflow-wrap: anywhere;
 }
 [role="status"] {
-  color: #086445;
+  color: #385e4a;
   background: var(--mint);
 }
 .panel {
@@ -995,67 +995,43 @@ dialog select {
   }
 }
 
-/* Shared coastal palette */
-body {
-  --line: 1px solid #c8e2dd;
-  background: linear-gradient(155deg,#d5f6ed,#effbf8 65%) fixed;
-  min-height: 100dvh;
+/* Warm paper and sage */
+body { --line:1px solid #e1e4dd; background:#f8f8f5;min-height:100dvh }
+header,nav,article,dialog,.stats a{background:white;color:var(--ink);box-shadow:none}
+header,nav{letter-spacing:0}
+header b,header .mobile-settings[aria-current],nav a[aria-current],.compose .step b,.choices button[aria-pressed=true]{
+  background:var(--mint);color:#305848;border-color:transparent
 }
-header {
-  background: #0b223c;
-  color: white;
-  border: none;
-}
-header b, header .mobile-settings[aria-current] {
-  color: #0b223c;
-  background: #58e3c4;
-}
-header .authActions .light {
-  background: #183952;
-  border-color: #638598;
-  color: white;
-}
-header .authActions button:not(.light):not(.row):not(.danger) {
-  color: #082a39;
-  background: #62edce;
-}
-header .authActions button:hover { filter: brightness(1.1); }
-nav { color: #38536a; box-shadow: 0 0 24px #1033450c; }
-nav a { border-radius: 12px; min-height: 48px; }
-nav a[aria-current], .compose .step b, .choices button[aria-pressed=true] {
-  background: var(--accent);
-  color: white;
-  border-color: transparent;
-}
-nav a[aria-current] { box-shadow: 0 3px 9px #006b6426; }
-article, dialog, .stats a {
-  background: white;
-  border: var(--line);
-  border-radius: 18px;
-  box-shadow: 0 8px 28px #14463e0d;
-  color: var(--ink);
-}
-dialog::backdrop { background: #051f36a8; }
-button, input:not([type=checkbox]), select, textarea {
-  border-radius: 11px;
-  min-height: 46px;
-}
-input:not([type=checkbox]), select, textarea, button.light {
-  border: 1px solid #91afa9;
-  color: var(--ink);
-}
-body button.go:not(.light,.danger,.row) { background: #087c40; color: white; }
-body button.go:not(.light,.danger,.row):hover { background: #056234; }
-body button.go:not(.light,.danger,.row):disabled { opacity: 1; background: #daf3e3; color: #246242; }
-.compose a, .extras a, .fileActions a { color: #006962; }
-.compose .step, .compose p, .compose h1, nav a { letter-spacing: normal; line-height: 1.55; }
-.compose p, .panel p, small { color: #455e70; }
-input, progress { accent-color: var(--accent); }
-:focus-visible { outline: 3px solid #00837c; outline-offset: 2px; }
-@media(max-width:799px) {
-  dialog { border-radius: 22px 22px 0 0; }
-  nav a { min-height: 56px; }
-  nav a:first-child { font-size: 13px; }
+header .authActions .light{background:transparent;border-color:transparent;color:#404941}
+nav{color:#555e57}
+nav a{min-height:48px;border-radius:9px}
+article,dialog,.stats a{border:var(--line);border-radius:14px}
+dialog::backdrop{background:#24292355}
+button,input:not([type=checkbox]),select,textarea{border-radius:9px;min-height:46px}
+input:not([type=checkbox]),select,textarea,button.light{border:1px solid #cbd1ca;color:var(--ink)}
+.compose article{gap:16px;padding:clamp(18px,4vw,32px)}
+.compose .switcher{gap:2px;background:#f1f3ef;padding:4px;border-radius:11px}
+.compose .switcher button.light{background:transparent;color:#555f58;border-color:transparent}
+.compose .switcher button[aria-pressed=true]{background:white;color:#305848;border:var(--line)}
+.compose button.add:not(.light,.danger,.row){background:white;border:1px solid #c2d1c6;color:#365d4d}
+.compose .add:hover:not(.light,.danger,.row){background:#eef3ed}
+body button.go:not(.light,.danger,.row){background:#376c50;color:white}
+body button.go:not(.light,.danger,.row):hover{background:#29543e}
+body button.go:not(.light,.danger,.row):disabled{opacity:1;background:#e6eee7;color:#496250}
+.compose a,.extras a,.fileActions a{color:#365f50}
+.compose .step,.compose p,.compose h1,nav a{letter-spacing:normal;line-height:1.55}
+.compose p,.panel p,small{color:#59635c}
+.compose .heading small{background:#eeefea;color:#586258}
+.compose p[role=status]{margin:0;font-size:13px;line-height:1.7}
+.compose .benefits{padding:12px 0;background:none;border:0;margin:0}
+.compose .benefits summary{font-size:14px;color:#46544a}
+input,progress{accent-color:var(--accent)}
+:focus-visible{outline:3px solid #567d69;outline-offset:2px}
+@media(max-width:799px){
+  dialog{border-radius:18px 18px 0 0}
+  nav a{min-height:54px}
+  nav a:first-child{font-size:13px}
+  .compose article{gap:12px}
 }
 .switcher,.draftLine,.recents,.swipeRow,.swipeTools {display:flex;align-items:center;gap:8px;min-width:0}
 .switcher button{flex:1;padding-inline:4px}
@@ -1065,23 +1041,29 @@ input, progress { accent-color: var(--accent); }
 .recents button{scroll-snap-align:start;max-width:90%;overflow-wrap:anywhere}
 .swipeRow>button.row{flex:0 0 100%;scroll-snap-align:start}
 .swipeTools{flex:none;scroll-snap-align:end;padding:4px}
-.chatPreview,.benefits{border-radius:14px;padding:14px;background:#e4f4ee;min-width:0}
-.chatPreview>div{margin:8px 0 0 auto;width:fit-content;max-width:95%;border-radius:14px 2px 14px 14px;background:#c6f5cf;color:#103821;padding:10px 14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;box-shadow:0 1px 2px #092f251a}
+.chatPreview,.benefits{border-radius:14px;padding:14px;background:#f4f5f1;min-width:0}
+.chatPreview>div{margin:8px 0 0 auto;width:fit-content;max-width:95%;border-radius:14px 2px 14px 14px;background:#e1eee2;color:#103821;padding:10px 14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;box-shadow:none}
 .benefits{background:white;margin-top:16px;border:var(--line)}
 .benefits summary{cursor:pointer;font-weight:600;line-height:1.65}
 .compose label input{width:100%;margin-top:6px;font-size:16px}
 @media(prefers-color-scheme:dark){
-  :root,body{color-scheme:dark;--ink:#edf7fa;--mint:#164740;--accent:#007873;--line:1px solid #39596a;background:#081827;color:var(--ink)}
-  body :is(article,nav,dialog,.benefits,.stats a,.row,.light,.empty,.panel,.fileBox,.chatPreview,.sample,.choices button:not([aria-pressed=true])){background:#10293a;color:var(--ink);border-color:#39596a}
-  body :is(input,select,textarea,option,button.light,button.row,button.danger,.compose details,.csv,.upload){background:#0c2030;color:var(--ink);border-color:#557182}
-  body :is(p,small,.compose p,.panel p,.row small,.row p,nav a,.compose summary,label){color:#c4d8e2}
-  body :is(.compose a,.extras a,.fileActions a,.row b){color:#73e6cc}
+  :root,body{color-scheme:dark;--ink:#f2f4f0;--mint:#364a3b;--accent:#416b54;--line:1px solid #414b44;background:#1b201e;color:var(--ink)}
+  body :is(article,nav,dialog,.benefits,.stats a,.row,.light,.empty,.panel,.fileBox,.chatPreview,.sample,.choices button:not([aria-pressed=true])){background:#242b27;color:var(--ink);border-color:#414b44}
+  body :is(input,select,textarea,option,button.light,button.row,button.danger,.compose details,.csv,.upload){background:#1c231f;color:var(--ink);border-color:#66786c}
+  body :is(p,small,.compose p,.panel p,.row small,.row p,nav a,.compose summary,label){color:#cdd6ce}
+  body :is(.compose a,.extras a,.fileActions a,.row b){color:#acd5b6}
   body :is(button.danger,[role=alert]){color:#ffabaa}
-  body :is(button.light,button.row,nav a):hover{background:#224759;color:white}
+  body :is(button.light,button.row,nav a):hover{background:#354039;color:white}
   body nav a[aria-current]{background:var(--accent);color:white}
-  body .chatPreview>div{background:#125441;color:#ecfff5}
-  body .compose .heading small,body .heading small{background:#204555;color:white}
+  body .chatPreview>div{background:#354f3b;color:#ecfff5}
+  body .compose .heading small,body .heading small{background:#354039;color:white}
   body button.go:not(.light,.danger,.row):disabled{background:#174937;color:#a3e9bc}
-  body :is(input,textarea)::placeholder{color:#9fb7c4}
+  body :is(input,textarea)::placeholder{color:#abb9ad}
 }
-@media(prefers-color-scheme:dark){#csvPanel,.birth small{background:#183952;color:white}}
+@media(prefers-color-scheme:dark){#csvPanel,.birth small{background:#323d36;color:white}}
+
+@media(prefers-color-scheme:dark){
+  body header,body .compose .switcher,body .compose .heading small{background:#242b27;color:var(--ink)}
+  body header .authActions .light,body .compose .benefits summary,body .compose .switcher button.light,body header b,body .step b,body .choices button[aria-pressed=true]{color:#d5e5d8}
+  body .compose .switcher button[aria-pressed=true],body .compose button.add:not(.light,.danger,.row){background:#364a3b;color:#f2f4f0;border-color:#56695b}
+}
