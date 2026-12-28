@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { FileUp, Download, ChevronDown } from "lucide-react";
+import Birthdays, { validDay } from "./Birthdays";
 import Account from "./Account";
 import Link from "next/link";
 import {
@@ -194,6 +195,8 @@ export default function Workspace() {
       const seen = new Set(contacts.map((c) => c.phone)),
         added: Item[] = [];
       for (const row of result.data) {
+        if (row.birthday?.trim() && !validDay(row.birthday.trim()))
+          throw Error("Birthday සඳහා MM-DD භාවිත කරන්න.");
         const phone = normalize(row.phone),
           name = row.name.trim();
         if (
@@ -210,6 +213,7 @@ export default function Workspace() {
           id: crypto.randomUUID(),
           name,
           phone,
+          birthday: row.birthday?.trim() || "",
           tags: row.tags?.trim() || "",
           date: Date.now(),
         });
@@ -266,6 +270,8 @@ export default function Workspace() {
         };
         if (kind !== "messages" && !item.name) throw Error("Add a name.");
         if (kind === "contacts") {
+          if (item.birthday && !validDay(item.birthday))
+            throw Error("මාසය සහ දිනය පරීක්ෂා කරන්න. උදා. 08-25");
           if (!/^[1-9]\d{7,14}$/.test(item.phone))
             throw Error("රටේ කේතය සමඟ අංක 8–15ක් යොදන්න.");
           if (rest.some((i) => i.kind === "contacts" && i.phone === item.phone))
@@ -363,7 +369,10 @@ export default function Workspace() {
       <main>
         {home ? (
           <div className="compose" lang="si">
-            <h1>පණිවිඩයක් ලියන්න</h1>
+            <div className="heading">
+              <h1>පණිවිඩයක් ලියන්න</h1>
+              <small>Demo</small>
+            </div>
             <article>
               <div className="step">
                 <b>1</b>කාටද?
@@ -387,7 +396,7 @@ export default function Workspace() {
                 className={contacts.length ? "light" : "add"}
                 onClick={() => open("contacts")}
               >
-                <Plus /> අලුත් Contact එකක් එක් කරන්න
+                <Plus /> Contact එකක් එක් කරන්න
               </button>
               <div className="step">
                 <b>2</b>පණිවිඩය
@@ -460,6 +469,35 @@ export default function Workspace() {
                 </button>
               )}
             </section>
+            {page === "campaigns" && (
+              <Birthdays
+                contacts={contacts}
+                busy={busy}
+                add={(contact) => open("contacts", contact)}
+                mark={async (c, key) => {
+                  B(true);
+                  try {
+                    await save(
+                      items.map((i) =>
+                        i.id === c.id ? { ...i, wished: key } : i,
+                      ),
+                    );
+                  } catch (e) {
+                    err((e as Error).message);
+                  } finally {
+                    B(false);
+                  }
+                }}
+                send={(c, body) =>
+                  run("demo", {
+                    ...blank,
+                    kind: "messages",
+                    targets: [c.id],
+                    body,
+                  })
+                }
+              />
+            )}
             {page === "settings" ? (
               <article className="panel">
                 <div className="extras">
@@ -559,7 +597,8 @@ export default function Workspace() {
                     <h2>CSV එකෙන් Contacts එකතු කරන්න</h2>
                     <p>
                       පළමු පේළියේ <code>name</code> සහ <code>phone</code> අවශ්‍යයි.{" "}
-                      <code>tags</code> කැමති නම් එක් කරන්න.
+                      <code>tags</code>, <code>birthday</code> (MM-DD) කැමති නම්
+                      එක් කරන්න.
                     </p>
                     <div className="fileActions">
                       <input
@@ -588,7 +627,7 @@ export default function Workspace() {
                       </button>
                       <a
                         download="contacts.csv"
-                        href="data:text/csv;charset=utf-8,%EF%BB%BFname%2Cphone%2Ctags%0D%0A"
+                        href="data:text/csv;charset=utf-8,%EF%BB%BFname%2Cphone%2Ctags%2Cbirthday%0D%0A"
                       >
                         <Download /> හිස් CSV ආකෘතිය
                       </a>
@@ -722,6 +761,18 @@ export default function Workspace() {
                     value={form.phone}
                     onChange={(e) =>
                       patch({ phone: e.target.value, consent: false })
+                    }
+                  />
+                </label>
+                <label>
+                  උපන්දිනය · MM-DD (අවශ්‍ය නම්)
+                  <input
+                    aria-label="Birthday"
+                    placeholder="08-25"
+                    maxLength={5}
+                    value={form.birthday || ""}
+                    onChange={(e) =>
+                      patch({ birthday: e.target.value, wished: "" })
                     }
                   />
                 </label>

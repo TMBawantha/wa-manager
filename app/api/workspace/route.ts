@@ -83,6 +83,8 @@ async function route(req: NextRequest) {
         !Number.isFinite(i.date) ||
         !Array.isArray(i.targets) ||
         i.targets.some((t: unknown) => typeof t !== "string") ||
+        typeof (i.birthday ?? "") !== "string" ||
+        typeof (i.wished ?? "") !== "string" ||
         typeof (i.tags ?? "") !== "string",
     )
   )

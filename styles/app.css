@@ -771,3 +771,201 @@ dialog .check {
     font-size: 15px;
   }
 }
+/* Geist neutral surfaces and controls */
+:root {
+  --accent: #171717;
+  --ink: #171717;
+  --mint: #f2f2f2;
+}
+body {
+  background: #fafafa;
+  --line: 1px solid #e5e5e5;
+}
+header b,
+body button:not(.light, .danger, .row),
+.compose .go,
+.compose .add {
+  background: #171717;
+}
+body button:not(.light, .danger, .row):hover {
+  background: #333;
+}
+nav a[aria-current],
+.empty b,
+.row b,
+.compose .step b {
+  color: #171717;
+  background: #f2f2f2;
+}
+.compose a,
+.extras a,
+.fileActions a {
+  color: #171717;
+}
+article,
+dialog {
+  border-radius: 14px;
+  box-shadow: 0 2px 4px #00000006;
+}
+button.light,
+input:not([type="checkbox"]),
+textarea,
+select {
+  border: 1px solid #dedede;
+  box-shadow: 0 1px 2px #00000008;
+}
+header b {
+  height: 32px;
+  width: 32px;
+  border-radius: 9px;
+}
+.heading,
+.birth h2,
+.choices {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.heading {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.heading small,
+.birth small {
+  border-radius: 20px;
+  background: #f0f0f0;
+  color: #444;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.heading h1 {
+  margin: 0;
+}
+.birth,
+.tools,
+.studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.birth {
+  padding: clamp(16px, 3vw, 24px);
+  margin-bottom: 18px;
+}
+.birth h2 {
+  font-size: 18px;
+  letter-spacing: -0.45px;
+}
+.birth h2 svg {
+  width: 21px;
+  height: 21px;
+}
+.birth small {
+  margin-left: auto;
+}
+.birth p {
+  margin: 0;
+  line-height: 1.75;
+}
+.birth canvas {
+  width: min(100%, 255px);
+  height: auto;
+  border-radius: 12px;
+  justify-self: center;
+}
+.birth label,
+.tools {
+  min-width: 0;
+}
+.tools {
+  align-content: center;
+  gap: 10px;
+}
+.choices button {
+  flex: 1;
+}
+.choices [aria-pressed="true"] {
+  background: #eee;
+  border-color: #171717;
+}
+.choices button {
+  padding-inline: 6px;
+}
+#csvPanel {
+  background: #fafafa;
+}
+:focus-visible {
+  outline: 2px solid #0070f3;
+}
+@media (min-width: 720px) {
+  .studio {
+    grid-template-columns: minmax(0, 1fr) minmax(250px, 1.15fr);
+    gap: 24px;
+    align-items: center;
+  }
+}
+@media (max-width: 799px) {
+  header {
+    height: 60px;
+    padding-inline: 16px;
+  }
+  main {
+    padding: 20px 16px calc(102px + env(safe-area-inset-bottom));
+  }
+  nav {
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    box-shadow: 0 -2px 8px #00000004;
+  }
+  nav a {
+    gap: 5px;
+    font-weight: 500;
+    min-height: 54px;
+  }
+  nav a[aria-current] {
+    background: #f2f2f2;
+  }
+  .compose article {
+    padding: 16px;
+    gap: 14px;
+  }
+  .compose .step b {
+    width: 26px;
+    height: 26px;
+    font-size: 13px;
+  }
+  .compose .go,
+  .compose .add {
+    font-size: 15px;
+    min-height: 48px;
+  }
+  .compose textarea {
+    resize: vertical;
+  }
+  .compose details summary {
+    padding: 6px 0;
+    margin: 0;
+  }
+  dialog {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    max-height: 92dvh;
+    border-radius: 20px 20px 0 0;
+    padding: 20px 18px calc(22px + env(safe-area-inset-bottom));
+  }
+  dialog::before {
+    content: "";
+    display: block;
+    width: 38px;
+    height: 4px;
+    border-radius: 6px;
+    background: #ddd;
+    margin: -10px auto 14px;
+  }
+  dialog input,
+  dialog select,
+  dialog textarea {
+    font-size: 16px;
+  }
+}

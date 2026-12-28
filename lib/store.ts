@@ -1,4 +1,6 @@
 export type Item = {
+  birthday?: string;
+  wished?: string;
   tags?: string;
   id: string;
   kind: string;
